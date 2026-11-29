@@ -127,9 +127,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPrizeBreakdown(data) {
+      return !('prize_breakdown' in data)
+        || (
+          data.prize_breakdown is list
+          && data.prize_breakdown.size() <= 25
+          && (
+            data.prize_breakdown.size() == 0
+            || (
+              data.prize_breakdown[0] is map
+              && data.prize_breakdown[0].keys().hasAll(['rank', 'amount'])
+              && data.prize_breakdown[0].keys().hasOnly(['rank', 'amount'])
+              && data.prize_breakdown[0].rank is number
+              && data.prize_breakdown[0].rank >= 1
+              && data.prize_breakdown[0].rank <= 200
+              && data.prize_breakdown[0].amount is number
+              && data.prize_breakdown[0].amount >= 0
+              && data.prize_breakdown[0].amount <= 10000000
+            )
+          )
+        );
+    }
+
     function isValidTournament(data) {
       return data.keys().hasAll(['id', 'title', 'game_mode', 'map_name', 'entry_fee', 'prize_pool', 'total_slots', 'available_slots', 'match_at', 'status', 'is_published', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'title', 'slug', 'description', 'banner_image', 'game_mode', 'map_name', 'entry_fee', 'prize_pool', 'total_slots', 'available_slots', 'reg_open_at', 'reg_close_at', 'match_at', 'rules_text', 'status', 'is_published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'slug', 'description', 'banner_image', 'game_mode', 'map_name', 'entry_fee', 'prize_pool', 'prize_breakdown', 'total_slots', 'available_slots', 'reg_open_at', 'reg_close_at', 'match_at', 'rules_text', 'status', 'is_published', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 150
         && isOptString(data, 'slug', 180)
@@ -139,6 +161,7 @@ service cloud.firestore {
         && data.map_name is string && data.map_name.size() >= 1 && data.map_name.size() <= 64
         && data.entry_fee is number && data.entry_fee >= 0 && data.entry_fee <= 100000
         && data.prize_pool is number && data.prize_pool >= 0 && data.prize_pool <= 10000000
+        && isValidPrizeBreakdown(data)
         && data.total_slots is number && data.total_slots >= 2 && data.total_slots <= 200
         && data.available_slots is number && data.available_slots >= 0 && data.available_slots <= data.total_slots
         && isOptString(data, 'reg_open_at', 64)
@@ -565,7 +588,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (hasStaffRole(['super_admin', 'tournament_manager']) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'slug', 'description', 'banner_image', 'game_mode', 'map_name', 'entry_fee', 'prize_pool', 'total_slots', 'available_slots', 'reg_open_at', 'reg_close_at', 'match_at', 'rules_text', 'status', 'is_published', 'updatedAt']))
+          (hasStaffRole(['super_admin', 'tournament_manager']) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'slug', 'description', 'banner_image', 'game_mode', 'map_name', 'entry_fee', 'prize_pool', 'prize_breakdown', 'total_slots', 'available_slots', 'reg_open_at', 'reg_close_at', 'match_at', 'rules_text', 'status', 'is_published', 'updatedAt']))
           || (
             isVerifiedUser()
             && !isBlockedUser()

@@ -1172,6 +1172,15 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       const banner = rawBanner
         ? await compressImageDataUrl(rawBanner, 960, 0.75)
         : '';
+      const prizeBreakdown = Array.isArray(body.prize_breakdown)
+        ? body.prize_breakdown
+            .slice(0, 25)
+            .map((item: any, idx: number) => ({
+              rank: Math.max(1, Math.min(200, Math.round(Number(item?.rank || idx + 1)))),
+              amount: Math.max(0, Math.min(10000000, Math.round(Number(item?.amount || 0))))
+            }))
+            .filter((item: { rank: number; amount: number }) => Number.isFinite(item.rank) && Number.isFinite(item.amount))
+        : [];
       await setDoc(doc(db, 'tournaments', id), {
         id,
         title: sanitizeStr(body.title, 150),
@@ -1182,6 +1191,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         map_name: sanitizeStr(body.map_name || 'Bermuda', 64),
         entry_fee: Math.max(0, Number(body.entry_fee || 0)),
         prize_pool: Math.max(0, Number(body.prize_pool || 0)),
+        prize_breakdown: prizeBreakdown,
         total_slots: totalSlots,
         available_slots: availSlots,
         reg_open_at: sanitizeStr(body.reg_open_at || new Date().toISOString(), 64),
@@ -1221,6 +1231,15 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
       const tRef = doc(db, 'tournaments', tid);
       const tSnap = await getDoc(tRef);
+      const prizeBreakdown = Array.isArray(body.prize_breakdown)
+        ? body.prize_breakdown
+            .slice(0, 25)
+            .map((item: any, idx: number) => ({
+              rank: Math.max(1, Math.min(200, Math.round(Number(item?.rank || idx + 1)))),
+              amount: Math.max(0, Math.min(10000000, Math.round(Number(item?.amount || 0))))
+            }))
+            .filter((item: { rank: number; amount: number }) => Number.isFinite(item.rank) && Number.isFinite(item.amount))
+        : [];
       const basePayload = {
         title: sanitizeStr(body.title, 150),
         slug: slugify(body.title),
@@ -1230,6 +1249,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         map_name: sanitizeStr(body.map_name || 'Bermuda', 64),
         entry_fee: Math.max(0, Number(body.entry_fee || 0)),
         prize_pool: Math.max(0, Number(body.prize_pool || 0)),
+        prize_breakdown: prizeBreakdown,
         total_slots: totalSlots,
         available_slots: availSlots,
         reg_open_at: sanitizeStr(body.reg_open_at || '', 64),

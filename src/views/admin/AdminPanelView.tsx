@@ -32,7 +32,8 @@ import {
   Trash,
   ArrowLeft,
   Search,
-  Award
+  Award,
+  X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useAuth } from '../../context/AuthContext.js';
@@ -357,18 +358,66 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
           }))
         );
       } else {
-        const prizePool = Number((res.tournament || t).prize_pool || 0);
-        setInspectorResultsEntries([
-          { rank: 1, user_id: '', player_name: '', kills: 0, placement_points: 12, prize_amount: Math.round(prizePool * 0.5), notes: '' },
-          { rank: 2, user_id: '', player_name: '', kills: 0, placement_points: 9, prize_amount: Math.round(prizePool * 0.3), notes: '' },
-          { rank: 3, user_id: '', player_name: '', kills: 0, placement_points: 8, prize_amount: Math.round(prizePool * 0.2), notes: '' }
-        ]);
+        const matchObj = res.tournament || t;
+        const breakdown = Array.isArray(matchObj.prize_breakdown) ? matchObj.prize_breakdown : [];
+        if (breakdown.length > 0) {
+          setInspectorResultsEntries(
+            breakdown.map((p: any, idx: number) => {
+              const rNum = Number(p.rank || idx + 1);
+              return {
+                rank: rNum,
+                user_id: '',
+                player_name: '',
+                kills: 0,
+                placement_points: getDefaultPlacementPoints(rNum),
+                prize_amount: Math.max(0, Number(p.amount || 0)),
+                notes: ''
+              };
+            })
+          );
+        } else {
+          const prizePool = Number(matchObj.prize_pool || 0);
+          setInspectorResultsEntries([
+            { rank: 1, user_id: '', player_name: '', kills: 0, placement_points: 12, prize_amount: Math.round(prizePool * 0.5), notes: '' },
+            { rank: 2, user_id: '', player_name: '', kills: 0, placement_points: 9, prize_amount: Math.round(prizePool * 0.3), notes: '' },
+            { rank: 3, user_id: '', player_name: '', kills: 0, placement_points: 8, prize_amount: Math.round(prizePool * 0.2), notes: '' }
+          ]);
+        }
       }
     } catch (err: any) {
       alert(err.message || 'Failed to load match details.');
     } finally {
       setLoadingMatchDetails(false);
     }
+  };
+
+  const getOrdinalRankLabel = (rank: number) => {
+    const mod100 = rank % 100;
+    const suffix =
+      mod100 >= 11 && mod100 <= 13
+        ? 'th'
+        : rank % 10 === 1
+          ? 'st'
+          : rank % 10 === 2
+            ? 'nd'
+            : rank % 10 === 3
+              ? 'rd'
+              : 'th';
+    return `${rank}${suffix} Prize`;
+  };
+
+  const getConfiguredPrizeForRank = (tournament: any, rankNum: number): number => {
+    const list = Array.isArray(tournament?.prize_breakdown) ? tournament.prize_breakdown : [];
+    const found = list.find((p: any) => Number(p.rank) === rankNum);
+    if (found && Number.isFinite(Number(found.amount))) {
+      return Math.max(0, Number(found.amount));
+    }
+    if (list.length > 0) return 0;
+    const prizePool = Number(tournament?.prize_pool || 0);
+    if (rankNum === 1) return Math.round(prizePool * 0.5);
+    if (rankNum === 2) return Math.round(prizePool * 0.3);
+    if (rankNum === 3) return Math.round(prizePool * 0.2);
+    return 0;
   };
 
   const getDefaultPlacementPoints = (rank: number) => {
@@ -402,7 +451,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
           player_name: participant.free_fire_ign || participant.username || 'Player',
           kills: 0,
           placement_points: getDefaultPlacementPoints(nextRank),
-          prize_amount: 0,
+          prize_amount: getConfiguredPrizeForRank(inspectedMatch, nextRank),
           notes: ''
         }
       ];
@@ -473,11 +522,28 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
       if (res.results && res.results.length > 0) {
         setResultsEntries(res.results);
       } else {
-        setResultsEntries([
-          { rank: 1, user_id: '', player_name: '', kills: 0, placement_points: 12, prize_amount: Math.round(t.prize_pool * 0.5) },
-          { rank: 2, user_id: '', player_name: '', kills: 0, placement_points: 9, prize_amount: Math.round(t.prize_pool * 0.3) },
-          { rank: 3, user_id: '', player_name: '', kills: 0, placement_points: 8, prize_amount: Math.round(t.prize_pool * 0.2) }
-        ]);
+        const breakdown = Array.isArray(t?.prize_breakdown) ? t.prize_breakdown : [];
+        if (breakdown.length > 0) {
+          setResultsEntries(
+            breakdown.map((p: any, idx: number) => {
+              const rNum = Number(p.rank || idx + 1);
+              return {
+                rank: rNum,
+                user_id: '',
+                player_name: '',
+                kills: 0,
+                placement_points: getDefaultPlacementPoints(rNum),
+                prize_amount: Math.max(0, Number(p.amount || 0))
+              };
+            })
+          );
+        } else {
+          setResultsEntries([
+            { rank: 1, user_id: '', player_name: '', kills: 0, placement_points: 12, prize_amount: Math.round(t.prize_pool * 0.5) },
+            { rank: 2, user_id: '', player_name: '', kills: 0, placement_points: 9, prize_amount: Math.round(t.prize_pool * 0.3) },
+            { rank: 3, user_id: '', player_name: '', kills: 0, placement_points: 8, prize_amount: Math.round(t.prize_pool * 0.2) }
+          ]);
+        }
       }
     } catch {}
   };
@@ -1334,6 +1400,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                       map_name: 'Bermuda',
                       entry_fee: 50,
                       prize_pool: 3000,
+                      prize_breakdown: [
+                        { rank: 1, amount: '' },
+                        { rank: 2, amount: '' }
+                      ],
                       total_slots: 48,
                       available_slots: 48,
                       match_at: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
@@ -1409,6 +1479,16 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                             setEditingTournament({
                               ...t,
                               description: t.description || '',
+                              prize_breakdown:
+                                Array.isArray(t.prize_breakdown) && t.prize_breakdown.length > 0
+                                  ? t.prize_breakdown.map((p: any, idx: number) => ({
+                                      rank: Number(p.rank || idx + 1),
+                                      amount: p.amount ?? ''
+                                    }))
+                                  : [
+                                      { rank: 1, amount: '' },
+                                      { rank: 2, amount: '' }
+                                    ],
                               match_at: t.match_at ? new Date(t.match_at).toISOString().slice(0, 16) : ''
                             });
                             setShowTournamentModal(true);
@@ -1804,11 +1884,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                               .filter(p => !existingUids.has(p.user_id))
                               .map((p, i) => {
                                 const rNum = filled.length + i + 1;
-                                const defaultPrize =
-                                  rNum === 1 ? Math.round(prizePool * 0.5)
-                                  : rNum === 2 ? Math.round(prizePool * 0.3)
-                                  : rNum === 3 ? Math.round(prizePool * 0.2)
-                                  : 0;
+                                const defaultPrize = getConfiguredPrizeForRank(inspectedMatch, rNum);
                                 return {
                                   rank: rNum,
                                   user_id: p.user_id,
@@ -1841,7 +1917,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                               player_name: '',
                               kills: 0,
                               placement_points: getDefaultPlacementPoints(nextRank),
-                              prize_amount: 0,
+                              prize_amount: getConfiguredPrizeForRank(inspectedMatch, nextRank),
                               notes: ''
                             }
                           ]);
@@ -2237,11 +2313,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                               .filter(p => !existingUids.has(p.user_id))
                               .map((p, i) => {
                                 const rNum = filled.length + i + 1;
-                                const defaultPrize =
-                                  rNum === 1 ? Math.round(prizePool * 0.5)
-                                  : rNum === 2 ? Math.round(prizePool * 0.3)
-                                  : rNum === 3 ? Math.round(prizePool * 0.2)
-                                  : 0;
+                                const defaultPrize = getConfiguredPrizeForRank(selectedTournamentForResults, rNum);
                                 return {
                                   rank: rNum,
                                   user_id: p.user_id,
@@ -2270,7 +2342,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                               player_name: '',
                               kills: 0,
                               placement_points: getDefaultPlacementPoints(nextRank),
-                              prize_amount: 0
+                              prize_amount: getConfiguredPrizeForRank(selectedTournamentForResults, nextRank)
                             }
                           ]);
                         }}
@@ -3674,10 +3746,17 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                 setTournamentSaveStatus('loading');
                 try {
                   const normalizedBanner = normalizeImageUrl(editingTournament.banner_image);
+                  const cleanBreakdown = (Array.isArray(editingTournament.prize_breakdown) ? editingTournament.prize_breakdown : [])
+                    .filter((item: any) => item.amount !== '' && item.amount !== null && item.amount !== undefined)
+                    .map((item: any, idx: number) => ({
+                      rank: idx + 1,
+                      amount: Math.max(0, Math.round(Number(item.amount || 0)))
+                    }));
                   const payload = {
                     ...editingTournament,
                     entry_fee: Math.max(0, Number(editingTournament.entry_fee || 0)),
                     prize_pool: Math.max(0, Number(editingTournament.prize_pool || 0)),
+                    prize_breakdown: cleanBreakdown,
                     total_slots: Math.round(parsedSlots),
                     description: String(editingTournament.description || ''),
                     banner_image: normalizedBanner,
@@ -3829,6 +3908,81 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                       className={inputCls}
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                      Rank-wise Prizes (₹)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const current = Array.isArray(editingTournament.prize_breakdown)
+                          ? editingTournament.prize_breakdown
+                          : [];
+                        if (current.length >= 25) return;
+                        setEditingTournament({
+                          ...editingTournament,
+                          prize_breakdown: [...current, { rank: current.length + 1, amount: '' }]
+                        });
+                      }}
+                      className="px-2.5 py-1 bg-orange-500/15 hover:bg-orange-500 text-orange-600 dark:text-orange-400 hover:text-white rounded-lg font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Prize</span>
+                    </button>
+                  </div>
+
+                  {Array.isArray(editingTournament.prize_breakdown) && editingTournament.prize_breakdown.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {editingTournament.prize_breakdown.map((prizeItem: any, pIdx: number) => (
+                        <div key={pIdx} className="space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                              {getOrdinalRankLabel(pIdx + 1)} (₹)
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${getOrdinalRankLabel(pIdx + 1)}`}
+                              onClick={() => {
+                                const updated = (editingTournament.prize_breakdown || [])
+                                  .filter((_: any, i: number) => i !== pIdx)
+                                  .map((item: any, idx: number) => ({ ...item, rank: idx + 1 }));
+                                setEditingTournament({
+                                  ...editingTournament,
+                                  prize_breakdown: updated
+                                });
+                              }}
+                              className="p-0.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="0"
+                            value={prizeItem.amount}
+                            onChange={e => {
+                              const nextVal = e.target.value === '' ? '' : parseInt(e.target.value, 10);
+                              const updated = [...(editingTournament.prize_breakdown || [])];
+                              updated[pIdx] = { rank: pIdx + 1, amount: nextVal };
+                              setEditingTournament({
+                                ...editingTournament,
+                                prize_breakdown: updated
+                              });
+                            }}
+                            className={inputCls}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      No rank prizes added. Click &ldquo;+ Add Prize&rdquo; to add 1st, 2nd, 3rd, 4th... winner prizes.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

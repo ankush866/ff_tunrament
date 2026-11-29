@@ -394,6 +394,44 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
         </div>
       )}
 
+      {Array.isArray(tournament.prize_breakdown) && tournament.prize_breakdown.length > 0 && (
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div className="text-[11px] font-gaming font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2.5 flex items-center gap-1.5">
+            <Trophy className="w-3.5 h-3.5" />
+            <span>Winner Prize Distribution</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {tournament.prize_breakdown.map((item: any, idx: number) => {
+              const r = Number(item.rank || idx + 1);
+              const mod100 = r % 100;
+              const suffix =
+                mod100 >= 11 && mod100 <= 13
+                  ? 'th'
+                  : r % 10 === 1
+                    ? 'st'
+                    : r % 10 === 2
+                      ? 'nd'
+                      : r % 10 === 3
+                        ? 'rd'
+                        : 'th';
+              return (
+                <div
+                  key={`${r}-${idx}`}
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                >
+                  <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                    {r}{suffix} Prize
+                  </div>
+                  <div className="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                    {formatINR(Number(item.amount || 0))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 3 Evenly-Spaced Navigation Tabs (Fully visible on mobile & desktop) */}
       <div className="w-full bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="grid grid-cols-3 gap-1.5">

@@ -66,6 +66,10 @@
         "map_name": { "type": "string", "maxLength": 64 },
         "entry_fee": { "type": "number" },
         "prize_pool": { "type": "number" },
+        "prize_breakdown": {
+          "type": "array",
+          "description": "Ordered rank-wise winner prize distribution entries ({ rank, amount })."
+        },
         "total_slots": { "type": "number" },
         "available_slots": { "type": "number" },
         "reg_open_at": { "type": "string", "maxLength": 64 },
