@@ -29,7 +29,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenAuth }) => {
-  const { user, logout, notifications, unreadCount, markNotificationRead, markAllNotificationsRead } = useAuth();
+  const { user, isLoading, logout, notifications, unreadCount, markNotificationRead, markAllNotificationsRead } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -270,6 +270,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenA
                 {user.free_fire_ign || user.username}
               </span>
             </button>
+          ) : isLoading ? (
+            <div
+              aria-hidden="true"
+              className="h-9 sm:h-10 w-16 sm:w-20 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 animate-pulse shrink-0"
+            />
           ) : (
             <button
               type="button"

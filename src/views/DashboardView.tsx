@@ -9,7 +9,14 @@ import {
   Plus,
   Camera,
   Upload,
-  ExternalLink
+  ExternalLink,
+  Edit3,
+  Gamepad2,
+  Hash,
+  Mail,
+  Phone,
+  User as UserIcon,
+  BadgeCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
 import { apiRequest, formatINR, formatISTDateTime } from '../lib/api.js';
@@ -22,7 +29,7 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'overview', onNavigate }) => {
-  const { user, updateProfile, notifications, unreadCount, markNotificationRead, markAllNotificationsRead } = useAuth();
+  const { user, isLoading, isAuthReady, updateProfile, notifications, unreadCount, markNotificationRead, markAllNotificationsRead } = useAuth();
   const [activeTab, setActiveTab] = useState(initialTab);
 
   const [myTournaments, setMyTournaments] = useState<any[]>([]);
@@ -128,14 +135,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
 
   useEffect(() => {
     if (user) {
-      fetchUserData();
       setProfileName(user.full_name || '');
       setProfileUid(user.free_fire_uid || '');
       setProfileIgn(user.free_fire_ign || '');
       setProfilePhone(user.phone || '');
       setProfileAvatar(user.avatar_url || '');
     }
-  }, [user]);
+    if (user && isAuthReady) {
+      fetchUserData();
+    }
+  }, [user, isAuthReady]);
 
   const handleCancelTournamentJoin = async (tid: string | number) => {
     setCancellingTournamentId(tid);
@@ -259,6 +268,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
     }
   };
 
+  if (!user && (isLoading || !isAuthReady)) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-3">
+        <div className="w-10 h-10 mx-auto rounded-full border-2 border-orange-500 border-t-transparent animate-spin" />
+        <p className="text-sm text-slate-600 dark:text-slate-400">Restoring your session...</p>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
@@ -313,7 +331,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
       <div className="space-y-6">
           {/* PROFILE OVERVIEW */}
           {activeTab === 'overview' && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
                   <div className="text-xs text-slate-500">Joined</div>
@@ -329,47 +347,221 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
                 </div>
               </div>
 
-              {myTournaments.length > 0 && (
-                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-orange-500/40 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-orange-600 dark:text-orange-400 flex items-center gap-1.5">
-                      <Clock className="w-4 h-4" /> Next Match
-                    </span>
-                    <span className={`font-mono font-bold ${myTournaments[0].registration?.payment_status === 'approved' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                      {myTournaments[0].registration?.payment_status === 'approved'
-                        ? `Slot #${myTournaments[0].registration?.slot_number || 1}`
-                        : myTournaments[0].registration?.payment_status === 'unpaid'
-                          ? 'Payment Incomplete'
-                          : 'Pending Verification'}
-                    </span>
+              {/* Box-by-Box User Details */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3.5 shadow-sm">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="font-gaming font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                    Player Profile Details
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-orange-600 hover:text-white text-slate-700 dark:text-slate-200 font-gaming font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Details</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <Gamepad2 className="w-3.5 h-3.5 text-orange-500" />
+                      <span>Free Fire IGN</span>
+                    </div>
+                    <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {user.free_fire_ign || 'Not set'}
+                    </div>
                   </div>
-                  <h3 className="font-gaming font-bold text-lg text-slate-900 dark:text-white">{myTournaments[0].title}</h3>
-                  <div className="text-xs text-slate-600 dark:text-slate-400">{formatISTDateTime(myTournaments[0].match_at)}</div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('tournament-detail', { id: myTournaments[0].id })}
-                      className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl cursor-pointer"
-                    >
-                      {myTournaments[0].registration?.payment_status === 'approved'
-                        ? 'Open Room ID'
-                        : myTournaments[0].registration?.payment_status === 'unpaid'
-                          ? 'Continue Payment →'
-                          : 'View Match Status'}
-                    </button>
-                    {myTournaments[0].registration?.payment_status !== 'approved' && (
-                      <button
-                        type="button"
-                        disabled={cancellingTournamentId === myTournaments[0].id}
-                        onClick={() => handleCancelTournamentJoin(myTournaments[0].id)}
-                        className="px-4 py-2 bg-white dark:bg-slate-950 border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-gaming font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
-                      >
-                        {cancellingTournamentId === myTournaments[0].id ? 'Cancelling...' : 'Cancel Join'}
-                      </button>
-                    )}
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <Hash className="w-3.5 h-3.5 text-orange-500" />
+                      <span>Free Fire UID</span>
+                    </div>
+                    <div className="font-mono font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {user.free_fire_uid || 'Not set'}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <UserIcon className="w-3.5 h-3.5 text-orange-500" />
+                      <span>Username</span>
+                    </div>
+                    <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      @{user.username}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <UserIcon className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Full Name</span>
+                    </div>
+                    <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {user.full_name || 'Not set'}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Email</span>
+                    </div>
+                    <div className="font-medium text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                      {user.email || 'Not set'}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Phone / WhatsApp</span>
+                    </div>
+                    <div className="font-mono font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {user.phone || 'Not set'}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1 sm:col-span-2 lg:col-span-3">
+                    <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Account Status &amp; Role</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                      <span className="uppercase">{user.role.replace(/_/g, ' ')}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {user.is_email_verified ? 'Verified Account' : 'Active Account'}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              )}
+              </div>
+
+              {/* All Joined Matches in Profile */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3.5 shadow-sm">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="font-gaming font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Trophy className="w-4 h-4 text-orange-500" />
+                    <span>Joined Matches ({myTournaments.length})</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('tournaments')}
+                    className="text-xs font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                  >
+                    Browse Matches →
+                  </button>
+                </div>
+
+                {myTournaments.length === 0 ? (
+                  <div className="py-8 text-center space-y-2.5">
+                    <Clock className="w-7 h-7 text-slate-400 mx-auto" />
+                    <div className="text-xs sm:text-sm text-slate-500">You haven't joined any matches yet.</div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('tournaments')}
+                      className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                    >
+                      Join Open Match
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {myTournaments.map(t => {
+                      const pStatus = t.registration?.payment_status;
+                      const isMatchApproved = pStatus === 'approved';
+                      const isUnpaid = pStatus === 'unpaid';
+                      const isRejected = pStatus === 'rejected';
+                      const isPending = pStatus === 'pending';
+                      return (
+                        <div
+                          key={t.id}
+                          className={`p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border space-y-2.5 ${
+                            isMatchApproved
+                              ? 'border-emerald-500/40'
+                              : isUnpaid || isRejected
+                                ? 'border-orange-500/40'
+                                : 'border-slate-200 dark:border-slate-800'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="text-slate-500">
+                              <strong className={isMatchApproved ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}>
+                                {isMatchApproved ? `Slot #${t.registration?.slot_number || 1}` : 'Slot Unverified'}
+                              </strong>{' '}
+                              · {t.game_mode} · {t.entry_fee === 0 ? 'FREE' : formatINR(t.entry_fee)}
+                            </span>
+                            <span className={`font-bold uppercase text-[11px] ${
+                              isMatchApproved
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : isRejected
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-amber-600 dark:text-amber-400'
+                            }`}>
+                              {isUnpaid
+                                ? 'Payment Incomplete'
+                                : isPending
+                                  ? 'Pending Verification'
+                                  : pStatus}
+                            </span>
+                          </div>
+
+                          <div>
+                            <h4 className="font-gaming font-bold text-base text-slate-900 dark:text-white">{t.title}</h4>
+                            <div className="text-xs text-slate-500 mt-0.5">{formatISTDateTime(t.match_at)}</div>
+                            {t.registration?.transaction_ref && (
+                              <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 mt-1">
+                                UTR: {t.registration.transaction_ref}
+                              </div>
+                            )}
+                            {t.registration?.rejection_reason && (
+                              <div className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                                Reason: {t.registration.rejection_reason}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {isMatchApproved ? (
+                              <button
+                                type="button"
+                                onClick={() => onNavigate('tournament-detail', { id: t.id })}
+                                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl cursor-pointer"
+                              >
+                                Open Room ID →
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onNavigate('tournament-detail', { id: t.id, openPayment: true })}
+                                  className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl cursor-pointer"
+                                >
+                                  {isPending
+                                    ? 'Edit Screenshot / Payment'
+                                    : isRejected
+                                      ? 'Retry Payment →'
+                                      : 'Continue Payment →'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={cancellingTournamentId === t.id}
+                                  onClick={() => handleCancelTournamentJoin(t.id)}
+                                  className="px-4 py-2 bg-white dark:bg-slate-900 border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-gaming font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+                                >
+                                  {cancellingTournamentId === t.id ? 'Cancelling...' : 'Cancel Join'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -488,14 +680,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
                         )}
                         <button
                           type="button"
-                          onClick={() => onNavigate('tournament-detail', { id: t.id })}
+                          onClick={() => onNavigate('tournament-detail', { id: t.id, openPayment: !isMatchApproved })}
                           className="min-h-[38px] px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl whitespace-nowrap cursor-pointer"
                         >
                           {pStatus === 'unpaid'
                             ? 'Continue Payment →'
-                            : isMatchApproved
-                              ? 'View Room →'
-                              : 'View Match →'}
+                            : pStatus === 'pending'
+                              ? 'Edit Screenshot / Payment'
+                              : pStatus === 'rejected'
+                                ? 'Retry Payment →'
+                                : 'View Room →'}
                         </button>
                       </div>
                     </div>
@@ -803,7 +997,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
           {activeTab === 'settings' && (
             <div className="space-y-6">
               <form onSubmit={handleSaveProfile} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-                <h4 className="font-gaming font-bold text-base text-slate-900 dark:text-white">Profile &amp; Photo Settings</h4>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-gaming font-bold text-base text-slate-900 dark:text-white">Profile &amp; Photo Settings</h4>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('overview')}
+                    className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl cursor-pointer"
+                  >
+                    ← Back to Profile
+                  </button>
+                </div>
                 {profileMsg && (
                   <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs rounded-xl">
                     {profileMsg}

@@ -20,7 +20,7 @@ import { apiRequest } from './lib/api.js';
 import { applyPublicPageSeo, syncEntityGraphJsonLd } from './lib/seo.js';
 
 function MainApp() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const [currentView, setCurrentView] = useState<string>('home');
   const [viewParams, setViewParams] = useState<any>({});
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -170,6 +170,7 @@ function MainApp() {
         {currentView === 'tournament-detail' && (
           <TournamentDetailView
             tournamentId={viewParams.id || 1}
+            initialOpenPayment={Boolean(viewParams.openPayment)}
             onNavigate={navigate}
             onOpenAuth={openAuth}
           />
@@ -249,7 +250,7 @@ function MainApp() {
             onClick={() => {
               if (user) {
                 navigate('dashboard', { tab: 'payments' });
-              } else {
+              } else if (!isLoading) {
                 openAuth('login');
               }
             }}
@@ -269,7 +270,7 @@ function MainApp() {
             onClick={() => {
               if (user) {
                 navigate('dashboard', { tab: 'overview' });
-              } else {
+              } else if (!isLoading) {
                 openAuth('login');
               }
             }}
@@ -280,7 +281,7 @@ function MainApp() {
             }`}
           >
             <User className="w-5 h-5" strokeWidth={isProfileActive ? 2.4 : 2} />
-            <span className="text-[11px] leading-tight">{user ? 'Profile' : 'Login'}</span>
+            <span className="text-[11px] leading-tight">{user || isLoading ? 'Profile' : 'Login'}</span>
           </button>
         </div>
       </nav>

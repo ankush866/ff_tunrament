@@ -23,12 +23,14 @@ import { SpringActionButton, type SaveStatus } from '../components/SpringActionB
 
 interface TournamentDetailViewProps {
   tournamentId: string | number;
+  initialOpenPayment?: boolean;
   onNavigate: (view: string, params?: any) => void;
   onOpenAuth: (mode?: 'login' | 'register') => void;
 }
 
 export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
   tournamentId,
+  initialOpenPayment = false,
   onNavigate,
   onOpenAuth
 }) => {
@@ -126,6 +128,31 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
       setPaymentWhatsapp(user.phone);
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!registration) return;
+    if (registration.transaction_ref) {
+      setUtrRef(registration.transaction_ref);
+    }
+    if (registration.whatsapp_number) {
+      setPaymentWhatsapp(registration.whatsapp_number);
+    }
+    if (registration.screenshot_url) {
+      setScreenshotUrl(registration.screenshot_url);
+    }
+  }, [registration?.id, registration?.transaction_ref, registration?.whatsapp_number, registration?.screenshot_url]);
+
+  useEffect(() => {
+    if (initialOpenPayment && user && registration && registration.payment_status !== 'approved') {
+      setRegistrationId(registration.id || `${tournamentId}_${user.id}`);
+      setPaymentError(null);
+      setCancelError(null);
+      setConfirmCancelJoin(false);
+      setJoinSaveStatus('idle');
+      setJoinStep('payment');
+      setShowJoinModal(true);
+    }
+  }, [initialOpenPayment, tournamentId, user?.id, registration?.id, registration?.payment_status]);
 
   useEffect(() => {
     if (user && tournament?.game_mode === 'Duo') {
@@ -255,6 +282,9 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
       return;
     }
     setRegistrationId(registration?.id || `${tournamentId}_${user.id}`);
+    if (registration?.transaction_ref) setUtrRef(registration.transaction_ref);
+    if (registration?.whatsapp_number) setPaymentWhatsapp(registration.whatsapp_number);
+    if (registration?.screenshot_url) setScreenshotUrl(registration.screenshot_url);
     setPaymentError(null);
     setCancelError(null);
     setConfirmCancelJoin(false);
@@ -659,14 +689,18 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                     </p>
                   </div>
 
-                  {user && isRegistered && (isUnpaid || isRejected) && (
+                  {user && isRegistered && (isUnpaid || isRejected || isPending) && (
                     <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={handleContinuePayment}
                         className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl cursor-pointer"
                       >
-                        {isRejected ? 'Retry Payment →' : 'Continue Payment →'}
+                        {isPending
+                          ? 'Edit Payment / Screenshot'
+                          : isRejected
+                            ? 'Retry Payment →'
+                            : 'Continue Payment →'}
                       </button>
                       <button
                         type="button"
@@ -814,13 +848,17 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                         </div>
                       ) : (
                         <div className="flex flex-col sm:flex-row gap-2">
-                          {(isUnpaid || isRejected) && (
+                          {(isUnpaid || isRejected || isPending) && (
                             <button
                               type="button"
                               onClick={handleContinuePayment}
                               className="flex-1 min-h-[38px] px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold rounded-xl cursor-pointer"
                             >
-                              {isRejected ? 'Retry Payment →' : 'Continue Payment →'}
+                              {isPending
+                                ? 'Edit Payment / Screenshot'
+                                : isRejected
+                                  ? 'Retry Payment →'
+                                  : 'Continue Payment →'}
                             </button>
                           )}
                           <button
@@ -999,7 +1037,7 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                   <Trophy className="w-5 h-5 text-orange-500" />
                   <span className="font-gaming font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                     {joinStep === 'confirm' && 'Confirm Slot'}
-                    {joinStep === 'payment' && 'Pay via UPI'}
+                    {joinStep === 'payment' && (isPending ? 'Edit Payment / Screenshot' : 'Pay via UPI')}
                     {joinStep === 'done' && 'Sent for Approval'}
                   </span>
                 </div>
@@ -1122,7 +1160,9 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Screenshot *</label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Payment Screenshot * {screenshotUrl && <span className="text-slate-400 font-normal">(choose file to replace)</span>}
+                    </label>
                     <input
                       type="file"
                       accept="image/*"
@@ -1130,11 +1170,20 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                       className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 dark:file:bg-slate-800 file:text-slate-800 dark:file:text-slate-200"
                     />
                     {screenshotUrl && (
-                      <div className="mt-2 p-2 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center gap-2">
-                        <img src={screenshotUrl} alt="Receipt" className="w-10 h-10 object-cover rounded-lg" />
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Screenshot attached
-                        </span>
+                      <div className="mt-2 p-2 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img src={screenshotUrl} alt="Receipt" className="w-12 h-12 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0" />
+                          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 truncate">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Screenshot attached
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setScreenshotUrl('')}
+                          className="text-[11px] font-semibold text-slate-500 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+                        >
+                          Remove
+                        </button>
                       </div>
                     )}
                   </div>
@@ -1159,9 +1208,9 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                       type="submit"
                       status={joinSaveStatus}
                       disabled={paymentSubmitting || cancellingJoin}
-                      idleLabel="Confirm & Submit"
-                      loadingLabel="Submitting..."
-                      successLabel="Confirmed & Sent!"
+                      idleLabel={isPending ? 'Save Changes' : 'Confirm & Submit'}
+                      loadingLabel={isPending ? 'Updating...' : 'Submitting...'}
+                      successLabel={isPending ? 'Updated!' : 'Confirmed & Sent!'}
                       className="flex-[2]"
                     />
                   </div>

@@ -313,7 +313,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
   // TOURNAMENTS
   // ---------------------------------------------------------
   if (path === '/tournaments' && method === 'GET') {
-    const modeFilter = searchParams.get('mode');
+    const modeFilter = searchParams.get('game_mode') || searchParams.get('mode');
     const statusFilter = searchParams.get('status');
     const role = await getCurrentRole();
     const p = 'tournaments';
@@ -323,10 +323,10 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         : query(collection(db, 'tournaments'), where('is_published', '==', 1));
       const snap = await getDocs(q);
       let items: any[] = snap.empty && !isStaffRole(role) ? [...DEFAULT_TOURNAMENTS] : snap.docs.map(serializeDoc);
-      if (modeFilter && modeFilter !== 'All') {
+      if (modeFilter && modeFilter.toLowerCase() !== 'all') {
         items = items.filter((t) => t.game_mode === modeFilter);
       }
-      if (statusFilter && statusFilter !== 'All') {
+      if (statusFilter && statusFilter.toLowerCase() !== 'all') {
         items = items.filter((t) => t.status === statusFilter);
       }
       items.sort((a, b) => String(b.match_at || '').localeCompare(String(a.match_at || '')));
@@ -362,14 +362,18 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         const regSnap = await getDoc(doc(db, 'registrations', regId));
         if (regSnap.exists()) {
           registration = serializeDoc(regSnap);
-          // Attach user's own payment UTR safely from private /payments
+          // Attach user's latest non-cancelled payment details safely from private /payments
           try {
             const pSnap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', cu.uid)));
             const matchedPay = pSnap.docs
               .map(serializeDoc)
-              .find((pay) => pay.tournament_id === tid);
+              .filter((pay) => (pay.registration_id === regId || pay.tournament_id === tid) && pay.status !== 'cancelled')
+              .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
             if (matchedPay) {
+              registration.payment_id = matchedPay.id;
               registration.transaction_ref = matchedPay.transaction_ref;
+              registration.whatsapp_number = matchedPay.whatsapp_number || '';
+              registration.screenshot_url = matchedPay.screenshot_url || '';
             }
           } catch {
             // Ignored
@@ -581,18 +585,52 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       if (regSnap.data().payment_status === 'approved') {
         throw new Error('Your slot is already approved for this match.');
       }
-      const payId = genId('pay');
       const compressedScreenshot = body.screenshot_url
         ? await compressImageDataUrl(String(body.screenshot_url), 800, 0.68)
         : '';
 
-      const batch = writeBatch(db);
-      batch.update(regRef, {
-        payment_status: 'pending',
-        rejection_reason: '',
-        updatedAt: serverTimestamp()
-      });
+      // Check if user already has a pending payment for this registration to update in-place
+      let existingPendingDoc: any = null;
+      try {
+        const paySnap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', uid)));
+        const pendingMatches = paySnap.docs
+          .filter((d) => {
+            const pd = d.data();
+            return (pd.registration_id === regId || pd.tournament_id === tid) && pd.status === 'pending';
+          })
+          .sort((a, b) => {
+            const aTime = a.data().createdAt?.toMillis?.() || 0;
+            const bTime = b.data().createdAt?.toMillis?.() || 0;
+            return bTime - aTime;
+          });
+        existingPendingDoc = pendingMatches[0] || null;
+      } catch {
+        existingPendingDoc = null;
+      }
 
+      const batch = writeBatch(db);
+      if (regSnap.data().payment_status !== 'pending') {
+        batch.update(regRef, {
+          payment_status: 'pending',
+          rejection_reason: '',
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      if (existingPendingDoc) {
+        const existingData = existingPendingDoc.data();
+        batch.update(existingPendingDoc.ref, {
+          upi_id: sanitizeStr(body.upi_id || existingData.upi_id || '', 128),
+          transaction_ref: sanitizeStr(body.transaction_ref || existingData.transaction_ref || '', 128),
+          screenshot_url: compressedScreenshot || existingData.screenshot_url || '',
+          whatsapp_number: sanitizeStr(body.whatsapp_number || existingData.whatsapp_number || '', 32),
+          updatedAt: serverTimestamp()
+        });
+        await batch.commit();
+        return { success: true, paymentId: existingPendingDoc.id, updated: true } as T;
+      }
+
+      const payId = genId('pay');
       batch.set(doc(db, 'payments', payId), {
         id: payId,
         registration_id: regId,

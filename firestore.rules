@@ -766,6 +766,15 @@ service cloud.firestore {
             isOwner(existing().user_id)
             && !isBlockedUser()
             && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().amount == existing().amount
+            && !('verified_by_admin_id' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['upi_id', 'transaction_ref', 'screenshot_url', 'whatsapp_number', 'updatedAt'])
+          )
+          || (
+            isOwner(existing().user_id)
+            && !isBlockedUser()
+            && existing().status == 'pending'
             && incoming().status == 'cancelled'
             && incoming().amount == existing().amount
             && incoming().transaction_ref == existing().transaction_ref

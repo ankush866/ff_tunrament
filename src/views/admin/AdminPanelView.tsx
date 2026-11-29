@@ -52,7 +52,7 @@ type MatchSubTab = 'tournaments' | 'rooms' | 'results';
 type MoreSubTab = 'settings' | 'tickets' | 'cms' | 'menus_home' | 'faqs_alerts' | 'media_logs';
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOpenAuth }) => {
-  const { user } = useAuth();
+  const { user, isLoading, isAuthReady } = useAuth();
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('overview');
   const [matchSubTab, setMatchSubTab] = useState<MatchSubTab>('tournaments');
   const [moreSubTab, setMoreSubTab] = useState<MoreSubTab>('settings');
@@ -767,6 +767,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
     ['super_admin', 'tournament_manager', 'payment_manager', 'content_manager', 'support_manager'].includes(
       user.role
     );
+
+  if (!user && (isLoading || !isAuthReady)) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-3">
+        <div className="w-10 h-10 mx-auto rounded-full border-2 border-orange-500 border-t-transparent animate-spin" />
+        <p className="text-sm text-slate-600 dark:text-slate-400">Restoring your session...</p>
+      </div>
+    );
+  }
 
   if (!isStaff) {
     return (

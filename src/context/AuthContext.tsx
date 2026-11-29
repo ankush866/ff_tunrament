@@ -243,8 +243,57 @@ async function resolveOrCreateUserProfile(
   };
 }
 
+const USER_CACHE_KEY = 'vlexa_cached_user_v1';
+
+function readCachedUser(expectedUid?: string): User | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as User;
+    if (!parsed || typeof parsed.id !== 'string' || !parsed.id) return null;
+    if (expectedUid && parsed.id !== expectedUid) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(profile: User | null): void {
+  try {
+    if (!profile) {
+      localStorage.removeItem(USER_CACHE_KEY);
+    } else {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(profile));
+    }
+  } catch {
+    // Ignore storage quota / private mode issues
+  }
+}
+
+function buildFallbackUser(fbUser: FirebaseUser): User {
+  const email = fbUser.email || '';
+  const usernameBase = (email.split('@')[0] || fbUser.displayName || `player_${fbUser.uid.slice(0, 6)}`)
+    .replace(/[^a-zA-Z0-9_]/g, '_')
+    .slice(0, 48);
+  const role: User['role'] =
+    email.toLowerCase() === SUPER_ADMIN_EMAIL && fbUser.emailVerified ? 'super_admin' : 'user';
+  return {
+    id: fbUser.uid,
+    username: usernameBase.length >= 2 ? usernameBase : `p_${fbUser.uid.slice(0, 6)}`,
+    email,
+    full_name: fbUser.displayName || '',
+    free_fire_uid: '',
+    free_fire_ign: '',
+    phone: '',
+    avatar_url: fbUser.photoURL || '',
+    role,
+    is_email_verified: fbUser.emailVerified ? 1 : 0,
+    created_at: new Date().toISOString()
+  };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => readCachedUser());
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -254,15 +303,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async () => {
     const cu = auth.currentUser;
     if (!cu) {
+      writeCachedUser(null);
       setUser(null);
       return;
     }
     try {
       const profile = await resolveOrCreateUserProfile(cu);
+      writeCachedUser(profile);
       setUser(profile);
     } catch (err: any) {
-      setAuthError(err?.message || 'Unable to load profile.');
-      setUser(null);
+      const msg = String(err?.message || 'Unable to load profile.');
+      setAuthError(msg);
+      if (msg.includes('Account Suspended')) {
+        writeCachedUser(null);
+        setUser(null);
+      }
     }
   }, []);
 
@@ -278,9 +333,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    let active = true;
+    let readyResolved = false;
+
+    void auth.authStateReady().then(() => {
+      readyResolved = true;
+    });
+
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active) return;
       setAuthError(null);
+
+      if (!fbUser && !readyResolved) {
+        await auth.authStateReady();
+        if (!active) return;
+        fbUser = auth.currentUser;
+      }
+
       if (!fbUser) {
+        writeCachedUser(null);
         setUser(null);
         setNotifications([]);
         setUnreadCount(0);
@@ -289,19 +360,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      const cached = readCachedUser(fbUser.uid);
+      if (cached) {
+        setUser(cached);
+      }
+
       try {
         const profile = await resolveOrCreateUserProfile(fbUser);
+        if (!active) return;
+        writeCachedUser(profile);
         setUser(profile);
       } catch (err: any) {
-        setAuthError(err?.message || 'Sign-in failed.');
-        setUser(null);
+        if (!active) return;
+        const msg = String(err?.message || 'Sign-in failed.');
+        if (msg.includes('Account Suspended')) {
+          writeCachedUser(null);
+          setAuthError(msg);
+          setUser(null);
+        } else {
+          const fallback = cached || buildFallbackUser(fbUser);
+          writeCachedUser(fallback);
+          setUser(fallback);
+        }
       } finally {
-        setIsAuthReady(true);
-        setIsLoading(false);
+        if (active) {
+          setIsAuthReady(true);
+          setIsLoading(false);
+        }
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Attach real-time Firestore notification listener strictly AFTER auth is ready & user signed in
@@ -339,12 +431,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     const cred = await signInWithPopup(auth, googleProvider);
     const profile = await resolveOrCreateUserProfile(cred.user, extra);
+    writeCachedUser(profile);
     setUser(profile);
     return profile;
   };
 
   const logout = async () => {
     await signOut(auth);
+    writeCachedUser(null);
     setUser(null);
     setNotifications([]);
     setUnreadCount(0);
