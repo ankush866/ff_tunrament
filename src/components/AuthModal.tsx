@@ -42,22 +42,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
+  const cleanRegUsername = regUsername.trim().replace(/[^a-zA-Z0-9_]/g, '_');
+  const missingRegFields: string[] = [];
+  if (cleanRegUsername.length < 2) missingRegFields.push('Username (min 2 chars)');
+  if (!regFfUid.trim()) missingRegFields.push('Free Fire UID');
+  if (!regFfIgn.trim()) missingRegFields.push('In-Game Name');
+  if (!regPhone.trim()) missingRegFields.push('WhatsApp Number');
+  const isRegisterComplete = missingRegFields.length === 0;
+
   const handlePlayerGoogleAuth = async (withProfileDetails: boolean) => {
     setError(null);
     if (withProfileDetails) {
-      const cleanUsername = regUsername.trim().replace(/[^a-zA-Z0-9_]/g, '_');
-      if (cleanUsername.length < 2) {
-        setError('Please enter a Username (minimum 2 letters or numbers) to identify your profile.');
+      if (cleanRegUsername.length < 2) {
+        setError('Username (minimum 2 letters or numbers) is required.');
+        return;
+      }
+      if (!regFfUid.trim()) {
+        setError('Free Fire UID is required.');
+        return;
+      }
+      if (!regFfIgn.trim()) {
+        setError('In-Game Name is required.');
+        return;
+      }
+      if (!regPhone.trim()) {
+        setError('WhatsApp Number is required.');
         return;
       }
     }
     setLoading(true);
     try {
-      const cleanUsername = regUsername.trim().replace(/[^a-zA-Z0-9_]/g, '_');
       await signInWithGoogle(
         withProfileDetails
           ? {
-              username: cleanUsername,
+              username: cleanRegUsername,
               free_fire_uid: regFfUid.trim(),
               free_fire_ign: regFfIgn.trim(),
               phone: regPhone.trim()
@@ -217,6 +235,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!isRegisterComplete) return;
                 void handlePlayerGoogleAuth(true);
               }}
               className="space-y-3"
@@ -240,10 +259,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Free Fire UID
+                    Free Fire UID <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     placeholder="1948275931"
                     value={regFfUid}
                     onChange={e => setRegFfUid(e.target.value)}
@@ -252,10 +272,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    In-Game Name
+                    In-Game Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     placeholder="FLAXY_OP"
                     value={regFfIgn}
                     onChange={e => setRegFfIgn(e.target.value)}
@@ -266,10 +287,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  WhatsApp Number
+                  WhatsApp Number <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
+                  required
                   placeholder="+91 9876543210"
                   value={regPhone}
                   onChange={e => setRegPhone(e.target.value)}
@@ -277,10 +299,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
 
+              {!isRegisterComplete && (
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] flex items-start gap-2">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Required:</strong> Fill {missingRegFields.join(', ')} to enable Continue with Google.
+                  </span>
+                </div>
+              )}
+
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full min-h-[46px] mt-1 py-3 px-4 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 text-sm flex items-center justify-center gap-2.5 cursor-pointer"
+                disabled={loading || !isRegisterComplete}
+                className="w-full min-h-[46px] mt-1 py-3 px-4 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-2.5 cursor-pointer"
               >
                 <GoogleIcon />
                 <span>{loading ? 'Creating Profile...' : 'Continue with Google'}</span>
