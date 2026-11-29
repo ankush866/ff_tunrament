@@ -129,7 +129,7 @@
         "free_fire_ign": { "type": "string", "maxLength": 64 },
         "team_id": { "type": "string", "maxLength": 128 },
         "slot_number": { "type": "number" },
-        "payment_status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "payment_status": { "type": "string", "enum": ["unpaid", "pending", "approved", "rejected"] },
         "rejection_reason": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -154,7 +154,7 @@
         "transaction_ref": { "type": "string", "minLength": 4, "maxLength": 128 },
         "screenshot_url": { "type": "string", "maxLength": 350000 },
         "whatsapp_number": { "type": "string", "maxLength": 32 },
-        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "refunded"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "refunded", "cancelled"] },
         "rejection_reason": { "type": "string", "maxLength": 500 },
         "verified_by_admin_id": { "type": "string", "maxLength": 128 },
         "verified_by_admin_name": { "type": "string", "maxLength": 100 },

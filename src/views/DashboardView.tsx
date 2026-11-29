@@ -58,6 +58,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
   const [profileSaveStatus, setProfileSaveStatus] = useState<SaveStatus>('idle');
   const [teamSaveStatus, setTeamSaveStatus] = useState<SaveStatus>('idle');
   const [ticketSaveStatus, setTicketSaveStatus] = useState<SaveStatus>('idle');
+  const [cancellingTournamentId, setCancellingTournamentId] = useState<string | number | null>(null);
 
   const handlePhotoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -135,6 +136,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
       setProfileAvatar(user.avatar_url || '');
     }
   }, [user]);
+
+  const handleCancelTournamentJoin = async (tid: string | number) => {
+    setCancellingTournamentId(tid);
+    try {
+      await apiRequest(`/tournaments/${tid}/register`, { method: 'DELETE' });
+      setMyTournaments(prev => prev.filter(t => t.id !== tid));
+      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+    } catch {
+      // Ignore error
+    } finally {
+      setCancellingTournamentId(null);
+    }
+  };
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -321,19 +335,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
                     <span className="font-semibold text-orange-600 dark:text-orange-400 flex items-center gap-1.5">
                       <Clock className="w-4 h-4" /> Next Match
                     </span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      Slot #{myTournaments[0].registration?.slot_number || 1}
+                    <span className={`font-mono font-bold ${myTournaments[0].registration?.payment_status === 'approved' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                      {myTournaments[0].registration?.payment_status === 'approved'
+                        ? `Slot #${myTournaments[0].registration?.slot_number || 1}`
+                        : myTournaments[0].registration?.payment_status === 'unpaid'
+                          ? 'Payment Incomplete'
+                          : 'Pending Verification'}
                     </span>
                   </div>
                   <h3 className="font-gaming font-bold text-lg text-slate-900 dark:text-white">{myTournaments[0].title}</h3>
                   <div className="text-xs text-slate-600 dark:text-slate-400">{formatISTDateTime(myTournaments[0].match_at)}</div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('tournament-detail', { id: myTournaments[0].id })}
-                    className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl"
-                  >
-                    Open Room ID
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('tournament-detail', { id: myTournaments[0].id })}
+                      className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl cursor-pointer"
+                    >
+                      {myTournaments[0].registration?.payment_status === 'approved'
+                        ? 'Open Room ID'
+                        : myTournaments[0].registration?.payment_status === 'unpaid'
+                          ? 'Continue Payment →'
+                          : 'View Match Status'}
+                    </button>
+                    {myTournaments[0].registration?.payment_status !== 'approved' && (
+                      <button
+                        type="button"
+                        disabled={cancellingTournamentId === myTournaments[0].id}
+                        onClick={() => handleCancelTournamentJoin(myTournaments[0].id)}
+                        className="px-4 py-2 bg-white dark:bg-slate-950 border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-gaming font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+                      >
+                        {cancellingTournamentId === myTournaments[0].id ? 'Cancelling...' : 'Cancel Join'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -414,30 +448,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
                   </button>
                 </div>
               ) : (
-                myTournaments.map(t => (
-                  <div
-                    key={t.id}
-                    className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="text-xs text-slate-500">
-                        <strong className="text-orange-600 dark:text-orange-400">Slot #{t.registration?.slot_number || 1}</strong> · {t.game_mode} ·{' '}
-                        <span className={t.registration?.payment_status === 'approved' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-bold'}>
-                          {t.registration?.payment_status}
-                        </span>
-                      </div>
-                      <h4 className="font-gaming font-bold text-base text-slate-900 dark:text-white">{t.title}</h4>
-                      <div className="text-xs text-slate-500">{formatISTDateTime(t.match_at)}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('tournament-detail', { id: t.id })}
-                      className="min-h-[38px] px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl whitespace-nowrap self-start sm:self-auto"
+                myTournaments.map(t => {
+                  const pStatus = t.registration?.payment_status;
+                  const isMatchApproved = pStatus === 'approved';
+                  return (
+                    <div
+                      key={t.id}
+                      className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      View Room →
-                    </button>
-                  </div>
-                ))
+                      <div className="space-y-1">
+                        <div className="text-xs text-slate-500">
+                          <strong className={isMatchApproved ? 'text-orange-600 dark:text-orange-400' : 'text-slate-500'}>
+                            {isMatchApproved ? `Slot #${t.registration?.slot_number || 1}` : 'Slot Unverified'}
+                          </strong>{' '}
+                          · {t.game_mode} ·{' '}
+                          <span className={
+                            isMatchApproved
+                              ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                              : pStatus === 'rejected'
+                                ? 'text-red-600 dark:text-red-400 font-bold'
+                                : 'text-amber-600 dark:text-amber-400 font-bold'
+                          }>
+                            {pStatus === 'unpaid' ? 'Payment Incomplete' : pStatus}
+                          </span>
+                        </div>
+                        <h4 className="font-gaming font-bold text-base text-slate-900 dark:text-white">{t.title}</h4>
+                        <div className="text-xs text-slate-500">{formatISTDateTime(t.match_at)}</div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        {!isMatchApproved && (
+                          <button
+                            type="button"
+                            disabled={cancellingTournamentId === t.id}
+                            onClick={() => handleCancelTournamentJoin(t.id)}
+                            className="min-h-[38px] px-3.5 py-2 bg-white dark:bg-slate-950 border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold text-xs rounded-xl whitespace-nowrap cursor-pointer disabled:opacity-50"
+                          >
+                            {cancellingTournamentId === t.id ? 'Cancelling...' : 'Cancel Join'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('tournament-detail', { id: t.id })}
+                          className="min-h-[38px] px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl whitespace-nowrap cursor-pointer"
+                        >
+                          {pStatus === 'unpaid'
+                            ? 'Continue Payment →'
+                            : isMatchApproved
+                              ? 'View Room →'
+                              : 'View Match →'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           )}

@@ -53,6 +53,9 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
   const [paymentSubmitting, setPaymentSubmitting] = useState<boolean>(false);
   const [joinSaveStatus, setJoinSaveStatus] = useState<SaveStatus>('idle');
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [cancellingJoin, setCancellingJoin] = useState<boolean>(false);
+  const [confirmCancelJoin, setConfirmCancelJoin] = useState<boolean>(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const [copiedId, setCopiedId] = useState<boolean>(false);
   const [copiedPass, setCopiedPass] = useState<boolean>(false);
@@ -246,6 +249,44 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
     }
   };
 
+  const handleContinuePayment = () => {
+    if (!user) {
+      onOpenAuth('login');
+      return;
+    }
+    setRegistrationId(registration?.id || `${tournamentId}_${user.id}`);
+    setPaymentError(null);
+    setCancelError(null);
+    setConfirmCancelJoin(false);
+    setJoinSaveStatus('idle');
+    setJoinStep('payment');
+    setShowJoinModal(true);
+  };
+
+  const handleCancelJoin = async () => {
+    if (!user) return;
+    setCancelError(null);
+    setCancellingJoin(true);
+    try {
+      await apiRequest(`/tournaments/${tournamentId}/register`, {
+        method: 'DELETE'
+      });
+      setRegistration(null);
+      setRegistrationId(null);
+      setRegisteredSlot(null);
+      setConfirmCancelJoin(false);
+      setShowJoinModal(false);
+      setJoinStep('confirm');
+      setJoinSaveStatus('idle');
+      fetchTournamentData();
+      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+    } catch (err: any) {
+      setCancelError(err.message || 'Could not cancel registration.');
+    } finally {
+      setCancellingJoin(false);
+    }
+  };
+
   const copyToClipboard = (text: string, type: 'id' | 'pass' | 'upi') => {
     navigator.clipboard.writeText(text);
     if (type === 'id') {
@@ -293,10 +334,12 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
     );
   }
 
-  const filledSlots = tournament.total_slots - tournament.available_slots;
+  const filledSlots = Math.max(0, tournament.total_slots - tournament.available_slots);
   const isRegistered = Boolean(registration);
   const isApproved = registration?.payment_status === 'approved';
   const isPending = registration?.payment_status === 'pending';
+  const isUnpaid = registration?.payment_status === 'unpaid';
+  const isRejected = registration?.payment_status === 'rejected';
   const isStaff = user && ['super_admin', 'tournament_manager', 'payment_manager'].includes(user.role);
 
   const inputClass =
@@ -345,10 +388,20 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
               <span className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
                 isApproved
                   ? 'bg-emerald-500 text-slate-950'
-                  : 'bg-amber-400 text-slate-950'
+                  : isRejected
+                    ? 'bg-red-600 text-white'
+                    : 'bg-amber-400 text-slate-950'
               }`}>
-                {isApproved ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                <span>{isApproved ? 'Slot Confirmed' : 'Pending Review'}</span>
+                {isApproved ? <CheckCircle2 className="w-3.5 h-3.5" /> : isRejected ? <AlertCircle className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+                <span>
+                  {isApproved
+                    ? 'Slot Confirmed'
+                    : isRejected
+                      ? 'Payment Rejected'
+                      : isUnpaid
+                        ? 'Payment Incomplete'
+                        : 'Pending Verification'}
+                </span>
               </span>
             </div>
           )}
@@ -579,24 +632,52 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                         ? 'Login Required'
                         : !isRegistered
                           ? 'Register to Unlock Room'
-                          : isPending
-                            ? 'Payment Under Admin Review'
-                            : !countdown.isPast
-                              ? 'Room Opens Soon'
-                              : 'Room Credentials Locked'}
+                          : isUnpaid
+                            ? 'Payment Not Completed'
+                            : isRejected
+                              ? 'Payment Rejected'
+                              : isPending
+                                ? 'Payment Under Admin Review'
+                                : !countdown.isPast
+                                  ? 'Room Opens Soon'
+                                  : 'Room Credentials Locked'}
                     </h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-md mx-auto">
                       {!user
                         ? 'Sign in to reserve your slot and unlock Room ID & Password.'
                         : !isRegistered
                           ? 'Join this match to reserve your slot.'
-                          : isPending
-                            ? 'Your UTR & screenshot have been sent to Admin. Once approved, room credentials will unlock here.'
-                            : !countdown.isPast
-                              ? `Slot confirmed! Room opens at ${formatISTTime(room?.opening_time)} IST.`
-                              : room?.reason || 'Room credentials are for verified players.'}
+                          : isUnpaid
+                            ? 'You closed before completing UPI payment. Your slot is NOT counted until payment is submitted and verified by Admin.'
+                            : isRejected
+                              ? 'Your payment was rejected. Retry UPI payment with a valid UTR & screenshot or cancel your join.'
+                              : isPending
+                                ? 'Your UTR & screenshot have been sent to Admin. Your room slot is confirmed only after Admin approval.'
+                                : !countdown.isPast
+                                  ? `Slot confirmed! Room opens at ${formatISTTime(room?.opening_time)} IST.`
+                                  : room?.reason || 'Room credentials are for verified players.'}
                     </p>
                   </div>
+
+                  {user && isRegistered && (isUnpaid || isRejected) && (
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleContinuePayment}
+                        className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl cursor-pointer"
+                      >
+                        {isRejected ? 'Retry Payment →' : 'Continue Payment →'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancelJoin(true)}
+                        disabled={cancellingJoin}
+                        className="px-4 py-2 bg-white dark:bg-slate-900 border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-gaming font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+                      >
+                        Cancel Join
+                      </button>
+                    </div>
+                  )}
 
                   {user && (isApproved || isStaff) && !countdown.isPast && (
                     <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto tabular-nums">
@@ -661,26 +742,97 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
               </div>
 
               {isRegistered ? (
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Your Slot:</span>
-                    <span className="font-mono font-bold text-orange-600 dark:text-orange-400">#{registration.slot_number || 1}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Status:</span>
-                    <span className={`font-bold uppercase ${isApproved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                      {registration.payment_status}
-                    </span>
-                  </div>
-                  {registration.transaction_ref && (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+                  <div className="space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">UTR:</span>
-                      <span className="font-mono text-slate-800 dark:text-slate-200">{registration.transaction_ref}</span>
+                      <span className="text-slate-500">Your Slot:</span>
+                      <span className={`font-mono font-bold ${isApproved ? 'text-orange-600 dark:text-orange-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                        {isApproved ? `#${registration.slot_number || 1}` : 'Pending Verification'}
+                      </span>
                     </div>
-                  )}
-                  {registration.rejection_reason && (
-                    <div className="p-2.5 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400">
-                      Rejected: {registration.rejection_reason}
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Status:</span>
+                      <span className={`font-bold uppercase ${
+                        isApproved
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isRejected
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-amber-600 dark:text-amber-400'
+                      }`}>
+                        {isUnpaid ? 'Payment Incomplete' : isPending ? 'Pending Approval' : registration.payment_status}
+                      </span>
+                    </div>
+                    {registration.transaction_ref && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">UTR:</span>
+                        <span className="font-mono text-slate-800 dark:text-slate-200">{registration.transaction_ref}</span>
+                      </div>
+                    )}
+                    {registration.rejection_reason && (
+                      <div className="p-2.5 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400">
+                        Rejected: {registration.rejection_reason}
+                      </div>
+                    )}
+                  </div>
+
+                  {!isApproved && (
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                      {isUnpaid && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                          Not counted in room yet. Complete UPI payment &amp; submit UTR so Admin can confirm your slot.
+                        </p>
+                      )}
+                      {cancelError && (
+                        <div className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 text-[11px]">
+                          {cancelError}
+                        </div>
+                      )}
+
+                      {confirmCancelJoin ? (
+                        <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 space-y-2">
+                          <div className="text-[11px] font-semibold text-red-700 dark:text-red-300">
+                            Cancel your match join request?
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleCancelJoin}
+                              disabled={cancellingJoin}
+                              className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg cursor-pointer disabled:opacity-50"
+                            >
+                              {cancellingJoin ? 'Cancelling...' : 'Yes, Cancel'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCancelJoin(false)}
+                              disabled={cancellingJoin}
+                              className="flex-1 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-lg cursor-pointer"
+                            >
+                              Keep
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          {(isUnpaid || isRejected) && (
+                            <button
+                              type="button"
+                              onClick={handleContinuePayment}
+                              className="flex-1 min-h-[38px] px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold rounded-xl cursor-pointer"
+                            >
+                              {isRejected ? 'Retry Payment →' : 'Continue Payment →'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelJoin(true)}
+                            disabled={cancellingJoin}
+                            className="flex-1 min-h-[38px] px-3 py-2 bg-white dark:bg-slate-900 border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-gaming font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                          >
+                            Cancel Join
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -759,46 +911,47 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
       )}
 
       {/* TAB 3: ROSTER */}
-      {activeTab === 'roster' && (
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-            <h3 className="font-gaming font-bold text-lg text-slate-900 dark:text-white">
-              Registered Players ({roster.length})
-            </h3>
-            <span className="text-xs text-slate-500 tabular-nums">{roster.length} / {tournament.total_slots}</span>
-          </div>
-
-          {roster.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500">No players joined yet.</div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {roster.map((player, idx) => (
-                <div
-                  key={player.id || idx}
-                  className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-orange-500/10 font-mono font-bold text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs shrink-0">
-                      #{player.slot_number || idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{player.free_fire_ign || player.username}</div>
-                      <div className="text-[11px] text-slate-500 font-mono truncate">UID: {player.free_fire_uid || 'N/A'}</div>
-                    </div>
-                  </div>
-                  <span className={`text-[11px] font-bold uppercase shrink-0 ${
-                    (player.payment_status_detail || player.payment_status) === 'approved'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-amber-600 dark:text-amber-400'
-                  }`}>
-                    {player.payment_status_detail || player.payment_status || 'Confirmed'}
-                  </span>
-                </div>
-              ))}
+      {activeTab === 'roster' && (() => {
+        const verifiedRoster = roster.filter(
+          (player) => (player.payment_status_detail || player.payment_status) === 'approved'
+        );
+        return (
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="font-gaming font-bold text-lg text-slate-900 dark:text-white">
+                Verified Players ({verifiedRoster.length})
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">{verifiedRoster.length} / {tournament.total_slots}</span>
             </div>
-          )}
-        </div>
-      )}
+
+            {verifiedRoster.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-500">No verified players in room yet.</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {verifiedRoster.map((player, idx) => (
+                  <div
+                    key={player.id || idx}
+                    className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-7 h-7 rounded-lg bg-orange-500/10 font-mono font-bold text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs shrink-0">
+                        #{player.slot_number || idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{player.free_fire_ign || player.username}</div>
+                        <div className="text-[11px] text-slate-500 font-mono truncate">UID: {player.free_fire_uid || 'N/A'}</div>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-bold uppercase shrink-0 text-emerald-600 dark:text-emerald-400">
+                      Approved
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB 4: RESULTS */}
       {activeTab === 'results' && (
@@ -852,7 +1005,12 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setShowJoinModal(false); setPaymentError(null); setJoinSaveStatus('idle'); }}
+                  onClick={() => {
+                    setShowJoinModal(false);
+                    setPaymentError(null);
+                    setJoinSaveStatus('idle');
+                    if (joinStep === 'payment') fetchTournamentData();
+                  }}
                   className="text-slate-500 hover:text-slate-900 dark:hover:text-white text-xs font-semibold px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   ✕ Close
@@ -983,23 +1141,38 @@ export const TournamentDetailView: React.FC<TournamentDetailViewProps> = ({
                 </div>
 
                 {/* Always-Visible Pinned Submit Bar */}
-                <div className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-3">
+                <div className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowJoinModal(false);
+                        setPaymentError(null);
+                        setJoinSaveStatus('idle');
+                        fetchTournamentData();
+                      }}
+                      className="flex-1 min-h-[46px] py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl cursor-pointer"
+                    >
+                      Pay Later
+                    </button>
+                    <SpringActionButton
+                      type="submit"
+                      status={joinSaveStatus}
+                      disabled={paymentSubmitting || cancellingJoin}
+                      idleLabel="Confirm & Submit"
+                      loadingLabel="Submitting..."
+                      successLabel="Confirmed & Sent!"
+                      className="flex-[2]"
+                    />
+                  </div>
                   <button
                     type="button"
-                    onClick={() => { setShowJoinModal(false); setPaymentError(null); setJoinSaveStatus('idle'); }}
-                    className="flex-1 min-h-[46px] py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl cursor-pointer"
+                    onClick={handleCancelJoin}
+                    disabled={cancellingJoin || paymentSubmitting}
+                    className="w-full py-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50"
                   >
-                    Cancel
+                    {cancellingJoin ? 'Cancelling Join...' : 'Cancel Match Join Instead'}
                   </button>
-                  <SpringActionButton
-                    type="submit"
-                    status={joinSaveStatus}
-                    disabled={paymentSubmitting}
-                    idleLabel="Confirm & Submit"
-                    loadingLabel="Submitting..."
-                    successLabel="Confirmed & Sent!"
-                    className="flex-[2]"
-                  />
                 </div>
               </form>
             )}

@@ -416,12 +416,14 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         const total = Number(tData.total_slots || 48);
         const slotNumber = Math.max(1, total - avail + 1);
         const entryFee = Number(tData.entry_fee || 0);
-        const paymentStatus = entryFee === 0 ? 'approved' : 'pending';
+        const paymentStatus = entryFee === 0 ? 'approved' : 'unpaid';
 
-        tx.update(tRef, {
-          available_slots: avail - 1,
-          updatedAt: serverTimestamp()
-        });
+        if (entryFee === 0) {
+          tx.update(tRef, {
+            available_slots: avail - 1,
+            updatedAt: serverTimestamp()
+          });
+        }
 
         const regPayload: Record<string, any> = {
           id: regId,
@@ -451,6 +453,47 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       return result as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, p);
+    }
+  }
+
+  if (tRegisterMatch && method === 'DELETE') {
+    const tid = decodeURIComponent(tRegisterMatch[1]);
+    const uid = requireAuthUid();
+    const regId = `${tid}_${uid}`;
+    const p = `registrations/${regId}`;
+    try {
+      const regRef = doc(db, 'registrations', regId);
+      const regSnap = await getDoc(regRef);
+      if (!regSnap.exists()) {
+        return { success: true } as T;
+      }
+      const regData = regSnap.data();
+      if (regData.payment_status === 'approved') {
+        throw new Error('Approved match slots cannot be cancelled.');
+      }
+
+      const batch = writeBatch(db);
+      try {
+        const paySnap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', uid)));
+        paySnap.docs.forEach((pDoc) => {
+          const pd = pDoc.data();
+          if ((pd.registration_id === regId || pd.tournament_id === tid) && pd.status === 'pending') {
+            batch.update(pDoc.ref, {
+              status: 'cancelled',
+              rejection_reason: 'Cancelled by user before approval',
+              updatedAt: serverTimestamp()
+            });
+          }
+        });
+      } catch {
+        // Ignore if no payments found
+      }
+
+      batch.delete(regRef);
+      await batch.commit();
+      return { success: true } as T;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, p);
     }
   }
 
@@ -530,12 +573,26 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       const tSnap = await getDoc(doc(db, 'tournaments', tid));
       const tTitle = tSnap.exists() ? tSnap.data().title : 'Free Fire Match';
       const regId = sanitizeStr(body.registration_id || `${tid}_${uid}`, 260);
+      const regRef = doc(db, 'registrations', regId);
+      const regSnap = await getDoc(regRef);
+      if (!regSnap.exists()) {
+        throw new Error('Registration not found. Please start joining the match again.');
+      }
+      if (regSnap.data().payment_status === 'approved') {
+        throw new Error('Your slot is already approved for this match.');
+      }
       const payId = genId('pay');
       const compressedScreenshot = body.screenshot_url
         ? await compressImageDataUrl(String(body.screenshot_url), 800, 0.68)
         : '';
 
       const batch = writeBatch(db);
+      batch.update(regRef, {
+        payment_status: 'pending',
+        rejection_reason: '',
+        updatedAt: serverTimestamp()
+      });
+
       batch.set(doc(db, 'payments', payId), {
         id: payId,
         registration_id: regId,
@@ -1221,7 +1278,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         : 48;
 
       const regsSnap = await getDocs(query(collection(db, 'registrations'), where('tournament_id', '==', tid)));
-      const activeJoinedCount = regsSnap.docs.filter((d) => d.data().payment_status !== 'rejected').length;
+      const activeJoinedCount = regsSnap.docs.filter((d) => d.data().payment_status === 'approved').length;
       const availSlots = Math.max(0, totalSlots - activeJoinedCount);
 
       const rawBanner = String(body.banner_image || '').trim();
@@ -1435,8 +1492,9 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
       const approvedCount = participants.filter((p) => p.payment_status === 'approved').length;
       const pendingCount = participants.filter((p) => p.payment_status === 'pending').length;
+      const unpaidCount = participants.filter((p) => p.payment_status === 'unpaid').length;
       const rejectedCount = participants.filter((p) => p.payment_status === 'rejected').length;
-      const joinedCount = approvedCount + pendingCount;
+      const joinedCount = approvedCount;
       const totalRevenue = paymentsList
         .filter((p) => p.status === 'approved')
         .reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -1451,6 +1509,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
           joinedCount,
           approvedCount,
           pendingCount,
+          unpaidCount,
           rejectedCount,
           rankedCount: resultsList.length,
           totalRevenue
@@ -1471,7 +1530,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         : query(
             collection(db, 'registrations'),
             where('tournament_id', '==', tid),
-            where('payment_status', 'in', ['approved', 'pending'])
+            where('payment_status', '==', 'approved')
           );
       const snap = await getDocs(q);
       const registrations = snap.docs
@@ -1592,55 +1651,163 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
     const status = body.status === 'approved' ? 'approved' : 'rejected';
     const reason = sanitizeStr(body.rejection_reason || '', 500);
     try {
-      const payRef = doc(db, 'payments', payId);
-      const paySnap = await getDoc(payRef);
-      if (!paySnap.exists()) throw new Error('Payment not found.');
-      const pay = paySnap.data();
-
       const adminName = sanitizeStr(auth.currentUser?.displayName || auth.currentUser?.email?.split('@')[0] || 'Admin', 100);
-      const batch = writeBatch(db);
-      batch.update(payRef, {
-        status,
-        rejection_reason: reason,
-        verified_by_admin_id: uid,
-        verified_by_admin_name: adminName,
-        verified_at: new Date().toISOString(),
-        updatedAt: serverTimestamp()
-      });
+      const paySummary = await runTransaction(db, async (tx) => {
+        const payRef = doc(db, 'payments', payId);
+        const paySnap = await tx.get(payRef);
+        if (!paySnap.exists()) throw new Error('Payment not found.');
+        const pay = paySnap.data();
 
-      if (pay.registration_id) {
-        const regRef = doc(db, 'registrations', pay.registration_id);
-        const regSnap = await getDoc(regRef);
-        if (regSnap.exists()) {
-          batch.update(regRef, {
-            payment_status: status,
-            rejection_reason: reason,
-            updatedAt: serverTimestamp()
-          });
+        const regRef = pay.registration_id ? doc(db, 'registrations', pay.registration_id) : null;
+        const regSnap = regRef ? await tx.get(regRef) : null;
+        const tRef = pay.tournament_id ? doc(db, 'tournaments', pay.tournament_id) : null;
+        const tSnap = tRef ? await tx.get(tRef) : null;
+
+        const wasApproved = regSnap?.exists() && regSnap.data().payment_status === 'approved';
+
+        if (status === 'approved') {
+          let assignedSlot = regSnap?.exists() ? Number(regSnap.data().slot_number || 1) : 1;
+          if (!wasApproved && tRef && tSnap?.exists()) {
+            const tData = tSnap.data();
+            const avail = Number(tData.available_slots || 0);
+            const total = Number(tData.total_slots || 48);
+            if (avail <= 0) {
+              throw new Error('Cannot approve payment: all match slots are already full.');
+            }
+            assignedSlot = Math.max(1, total - avail + 1);
+            tx.update(tRef, {
+              available_slots: avail - 1,
+              updatedAt: serverTimestamp()
+            });
+          }
+
+          if (regRef && regSnap?.exists()) {
+            tx.update(regRef, {
+              payment_status: 'approved',
+              rejection_reason: '',
+              slot_number: assignedSlot,
+              updatedAt: serverTimestamp()
+            });
+          }
+        } else {
+          if (wasApproved && tRef && tSnap?.exists()) {
+            const tData = tSnap.data();
+            const avail = Number(tData.available_slots || 0);
+            const total = Number(tData.total_slots || 48);
+            tx.update(tRef, {
+              available_slots: Math.min(total, avail + 1),
+              updatedAt: serverTimestamp()
+            });
+          }
+
+          if (regRef && regSnap?.exists()) {
+            tx.update(regRef, {
+              payment_status: 'rejected',
+              rejection_reason: reason,
+              updatedAt: serverTimestamp()
+            });
+          }
         }
-      }
 
-      const nid = genId('notif');
-      batch.set(doc(db, 'notifications', nid), {
-        id: nid,
-        user_id: pay.user_id,
-        title: status === 'approved' ? 'Slot Approved!' : 'Payment Rejected',
-        message:
-          status === 'approved'
-            ? `Your UPI payment (UTR: ${pay.transaction_ref}) for ${pay.tournament_title} is approved! Room ID unlocks at scheduled time.`
-            : `Your payment (UTR: ${pay.transaction_ref}) was rejected: ${reason || 'Invalid UTR/screenshot'}`,
-        type: 'payment',
-        is_read: 0,
-        link_url: `/tournament/${pay.tournament_id}`,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+        tx.update(payRef, {
+          status,
+          rejection_reason: reason,
+          verified_by_admin_id: uid,
+          verified_by_admin_name: adminName,
+          verified_at: new Date().toISOString(),
+          updatedAt: serverTimestamp()
+        });
+
+        const nid = genId('notif');
+        tx.set(doc(db, 'notifications', nid), {
+          id: nid,
+          user_id: pay.user_id,
+          title: status === 'approved' ? 'Slot Approved!' : 'Payment Rejected',
+          message:
+            status === 'approved'
+              ? `Your UPI payment (UTR: ${pay.transaction_ref}) for ${pay.tournament_title} is approved! Room ID unlocks at scheduled time.`
+              : `Your payment (UTR: ${pay.transaction_ref}) was rejected: ${reason || 'Invalid UTR/screenshot'}`,
+          type: 'payment',
+          is_read: 0,
+          link_url: `/tournament/${pay.tournament_id}`,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+
+        return { transaction_ref: pay.transaction_ref };
       });
 
-      await batch.commit();
-      await logAdminAction('VERIFY_PAYMENT', `Marked payment ${payId} (${pay.transaction_ref}) as ${status}`);
+      await logAdminAction('VERIFY_PAYMENT', `Marked payment ${payId} (${paySummary.transaction_ref}) as ${status}`);
       return { success: true } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `payments/${payId}`);
+    }
+  }
+
+  const adminCancelRegMatch = path.match(/^\/admin\/registrations\/([^/]+)\/cancel$/);
+  if (adminCancelRegMatch && method === 'POST') {
+    const regId = decodeURIComponent(adminCancelRegMatch[1]);
+    const uid = requireAuthUid();
+    const role = await getCurrentRole();
+    if (!isStaffRole(role, ['super_admin', 'tournament_manager', 'payment_manager'])) {
+      throw new Error('Staff permission required.');
+    }
+    const reason = sanitizeStr(body.reason || 'Match join cancelled by Admin before approval', 500);
+    try {
+      const regRef = doc(db, 'registrations', regId);
+      const regSnap = await getDoc(regRef);
+      if (!regSnap.exists()) throw new Error('Registration not found.');
+      const regData = regSnap.data();
+      if (regData.payment_status === 'approved') {
+        throw new Error('Cannot cancel an already approved match slot.');
+      }
+
+      const adminName = sanitizeStr(auth.currentUser?.displayName || auth.currentUser?.email?.split('@')[0] || 'Admin', 100);
+      const batch = writeBatch(db);
+
+      if (isStaffRole(role, ['super_admin', 'payment_manager']) && regData.tournament_id) {
+        try {
+          const pSnap = await getDocs(query(collection(db, 'payments'), where('tournament_id', '==', regData.tournament_id)));
+          pSnap.docs.forEach((pDoc) => {
+            const pd = pDoc.data();
+            if ((pd.registration_id === regId || pd.user_id === regData.user_id) && pd.status === 'pending') {
+              batch.update(pDoc.ref, {
+                status: 'cancelled',
+                rejection_reason: reason,
+                verified_by_admin_id: uid,
+                verified_by_admin_name: adminName,
+                verified_at: new Date().toISOString(),
+                updatedAt: serverTimestamp()
+              });
+            }
+          });
+        } catch {
+          // Ignore payment update if restricted
+        }
+      }
+
+      batch.delete(regRef);
+
+      if (regData.user_id) {
+        const nid = genId('notif');
+        batch.set(doc(db, 'notifications', nid), {
+          id: nid,
+          user_id: regData.user_id,
+          title: 'Match Join Cancelled',
+          message: reason,
+          type: 'tournament',
+          is_read: 0,
+          link_url: `/tournament/${regData.tournament_id}`,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      await batch.commit();
+      await logAdminAction('CANCEL_UNAPPROVED_JOIN', `Cancelled unapproved registration ${regId} (${regData.free_fire_ign || regData.username || regData.user_id})`);
+      return { success: true } as T;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `registrations/${regId}`);
     }
   }
 

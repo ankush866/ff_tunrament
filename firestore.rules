@@ -209,7 +209,7 @@ service cloud.firestore {
         && isOptString(data, 'free_fire_ign', 64)
         && isOptString(data, 'team_id', 128)
         && data.slot_number is number && data.slot_number >= 1 && data.slot_number <= 200
-        && data.payment_status in ['pending', 'approved', 'rejected']
+        && data.payment_status in ['unpaid', 'pending', 'approved', 'rejected']
         && isOptString(data, 'rejection_reason', 500)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -231,7 +231,7 @@ service cloud.firestore {
         && data.transaction_ref is string && data.transaction_ref.size() >= 4 && data.transaction_ref.size() <= 128
         && isOptString(data, 'screenshot_url', 350000)
         && isOptString(data, 'whatsapp_number', 32)
-        && data.status in ['pending', 'approved', 'rejected', 'refunded']
+        && data.status in ['pending', 'approved', 'rejected', 'refunded', 'cancelled']
         && isOptString(data, 'rejection_reason', 500)
         && isOptString(data, 'verified_by_admin_id', 128)
         && isOptString(data, 'verified_by_admin_name', 100)
@@ -589,10 +589,12 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (hasStaffRole(['super_admin', 'tournament_manager']) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'slug', 'description', 'banner_image', 'game_mode', 'map_name', 'entry_fee', 'prize_pool', 'prize_breakdown', 'total_slots', 'available_slots', 'reg_open_at', 'reg_close_at', 'match_at', 'rules_text', 'status', 'is_published', 'updatedAt']))
+          || (hasStaffRole(['super_admin', 'tournament_manager', 'payment_manager']) && incoming().diff(existing()).affectedKeys().hasOnly(['available_slots', 'updatedAt']))
           || (
             isVerifiedUser()
             && !isBlockedUser()
             && existing().status == 'Registration Open'
+            && existing().entry_fee == 0
             && existing().available_slots > 0
             && incoming().diff(existing()).affectedKeys().hasOnly(['available_slots', 'updatedAt'])
             && incoming().available_slots == existing().available_slots - 1
@@ -658,11 +660,11 @@ service cloud.firestore {
     // Tournament Registrations (Deterministic ID: tournamentId_uid)
     match /registrations/{registrationId} {
       allow get: if isValidLongId(registrationId) && (
-        existing().payment_status in ['approved', 'pending']
+        existing().payment_status == 'approved'
         || (isVerifiedUser() && existing().user_id == request.auth.uid)
         || isAdmin()
       );
-      allow list: if resource.data.payment_status in ['approved', 'pending']
+      allow list: if resource.data.payment_status == 'approved'
         || (isVerifiedUser() && resource.data.user_id == request.auth.uid)
         || isAdmin();
       allow create: if isValidLongId(registrationId)
@@ -676,11 +678,18 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/tournaments/$(incoming().tournament_id))
         && get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.status == 'Registration Open'
+        && get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.available_slots > 0
         && (
-          (incoming().payment_status == 'pending' && get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.entry_fee > 0)
-          || (incoming().payment_status == 'approved' && get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.entry_fee == 0)
-        )
-        && getAfter(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.available_slots == get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.available_slots - 1;
+          (
+            incoming().payment_status == 'unpaid'
+            && get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.entry_fee > 0
+          )
+          || (
+            incoming().payment_status == 'approved'
+            && get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.entry_fee == 0
+            && getAfter(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.available_slots == get(/databases/$(database)/documents/tournaments/$(incoming().tournament_id)).data.available_slots - 1
+          )
+        );
       allow update: if isValidLongId(registrationId)
         && isValidRegistration(incoming())
         && incoming().id == existing().id
@@ -688,9 +697,32 @@ service cloud.firestore {
         && incoming().user_id == existing().user_id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && hasStaffRole(['super_admin', 'payment_manager'])
-        && incoming().diff(existing()).affectedKeys().hasOnly(['payment_status', 'rejection_reason', 'updatedAt']);
-      allow delete: if isValidLongId(registrationId) && isSuperAdmin();
+        && (
+          (
+            hasStaffRole(['super_admin', 'tournament_manager', 'payment_manager'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['payment_status', 'rejection_reason', 'slot_number', 'updatedAt'])
+          )
+          || (
+            isOwner(existing().user_id)
+            && !isBlockedUser()
+            && existing().payment_status in ['unpaid', 'rejected']
+            && incoming().payment_status == 'pending'
+            && incoming().slot_number == existing().slot_number
+            && incoming().diff(existing()).affectedKeys().hasOnly(['payment_status', 'rejection_reason', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidLongId(registrationId) && (
+        isSuperAdmin()
+        || (
+          hasStaffRole(['super_admin', 'tournament_manager', 'payment_manager'])
+          && existing().payment_status != 'approved'
+        )
+        || (
+          isOwner(existing().user_id)
+          && !isBlockedUser()
+          && existing().payment_status != 'approved'
+        )
+      );
     }
 
     // UPI Payments & Admin Verification (UTR & receipts strictly isolated from non-owners)
@@ -710,7 +742,6 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(paymentId)
-        && hasStaffRole(['super_admin', 'payment_manager'])
         && isValidPayment(incoming())
         && incoming().id == existing().id
         && incoming().user_id == existing().user_id
@@ -718,7 +749,29 @@ service cloud.firestore {
         && incoming().registration_id == existing().registration_id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejection_reason', 'verified_by_admin_id', 'verified_by_admin_name', 'verified_at', 'updatedAt']);
+        && (
+          (
+            hasStaffRole(['super_admin', 'payment_manager'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejection_reason', 'verified_by_admin_id', 'verified_by_admin_name', 'verified_at', 'updatedAt'])
+          )
+          || (
+            hasStaffRole(['super_admin', 'tournament_manager', 'payment_manager'])
+            && existing().status == 'pending'
+            && incoming().status == 'cancelled'
+            && incoming().amount == existing().amount
+            && incoming().transaction_ref == existing().transaction_ref
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejection_reason', 'verified_by_admin_id', 'verified_by_admin_name', 'verified_at', 'updatedAt'])
+          )
+          || (
+            isOwner(existing().user_id)
+            && !isBlockedUser()
+            && existing().status == 'pending'
+            && incoming().status == 'cancelled'
+            && incoming().amount == existing().amount
+            && incoming().transaction_ref == existing().transaction_ref
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejection_reason', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 

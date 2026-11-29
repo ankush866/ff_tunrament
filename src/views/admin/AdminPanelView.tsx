@@ -96,7 +96,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
   const [loadingMatchDetails, setLoadingMatchDetails] = useState(false);
   const [matchInspectorTab, setMatchInspectorTab] = useState<'players' | 'ranks'>('players');
   const [participantSearch, setParticipantSearch] = useState('');
-  const [participantStatusFilter, setParticipantStatusFilter] = useState<'all' | 'approved' | 'pending' | 'rejected'>('all');
+  const [participantStatusFilter, setParticipantStatusFilter] = useState<'all' | 'approved' | 'pending' | 'unpaid' | 'rejected'>('all');
+  const [cancellingRegId, setCancellingRegId] = useState<string | null>(null);
+  const [confirmCancelRegId, setConfirmCancelRegId] = useState<string | null>(null);
   const [inspectorResultsEntries, setInspectorResultsEntries] = useState<any[]>([]);
   const [inspectorResultsSaveStatus, setInspectorResultsSaveStatus] = useState<SaveStatus>('idle');
   const [inspectorMatchStatus, setInspectorMatchStatus] = useState<string>('Completed');
@@ -508,6 +510,34 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
     } catch (err: any) {
       setRejectSaveStatus('idle');
       alert(err.message);
+    }
+  };
+
+  const handleCancelUnapprovedJoin = async (regId: string) => {
+    if (!regId) return;
+    setCancellingRegId(regId);
+    try {
+      await apiRequest(`/admin/registrations/${encodeURIComponent(regId)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Match join cancelled by Admin before approval' })
+      });
+      setConfirmCancelRegId(null);
+      if (primaryTab === 'payments') {
+        apiRequest<{ payments: any[] }>(`/admin/payments?status=${paymentFilter}`)
+          .then(res => setPayments(res.payments || []))
+          .catch(() => {});
+      }
+      if (inspectedMatch) {
+        await openMatchInspector(inspectedMatch, matchInspectorTab);
+      }
+      const refreshed = await apiRequest<{ tournaments: any[] }>('/tournaments').catch(() => null);
+      if (refreshed?.tournaments) setTournaments(refreshed.tournaments);
+      fetchStats();
+      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+    } catch (err: any) {
+      alert(err.message || 'Could not cancel user registration.');
+    } finally {
+      setCancellingRegId(null);
     }
   };
 
@@ -1324,16 +1354,45 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                       <>
                         <button
                           onClick={() => handleVerifyPayment(p.id, 'approved')}
-                          className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl min-h-[36px]"
+                          className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl min-h-[36px] cursor-pointer"
                         >
                           Approve
                         </button>
                         <button
                           onClick={() => setRejectModalPayment(p)}
-                          className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl min-h-[36px]"
+                          className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl min-h-[36px] cursor-pointer"
                         >
                           Reject
                         </button>
+                        {p.registration_id && (
+                          confirmCancelRegId === p.registration_id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={cancellingRegId === p.registration_id}
+                                onClick={() => handleCancelUnapprovedJoin(p.registration_id)}
+                                className="px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-xl min-h-[36px] cursor-pointer disabled:opacity-50"
+                              >
+                                {cancellingRegId === p.registration_id ? 'Cancelling...' : 'Confirm Cancel'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmCancelRegId(null)}
+                                className="px-2.5 py-1.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl min-h-[36px] cursor-pointer"
+                              >
+                                Keep
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCancelRegId(p.registration_id)}
+                              className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 font-bold rounded-xl min-h-[36px] cursor-pointer"
+                            >
+                              Cancel Join
+                            </button>
+                          )
+                        )}
                       </>
                     )}
                   </div>
@@ -1592,9 +1651,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                 {/* Summary Stats Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                    <div className="text-[11px] text-slate-500">Total Players Joined</div>
+                    <div className="text-[11px] text-slate-500">Verified Room Slots</div>
                     <div className="font-gaming font-bold text-lg text-slate-900 dark:text-white tabular-nums mt-0.5">
-                      {matchSummary?.joinedCount ?? matchParticipants.filter(p => p.payment_status !== 'rejected').length} / {inspectedMatch.total_slots}
+                      {matchSummary?.joinedCount ?? matchParticipants.filter(p => p.payment_status === 'approved').length} / {inspectedMatch.total_slots}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
@@ -1604,9 +1663,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
-                    <div className="text-[11px] text-amber-700 dark:text-amber-400">Pending Payment</div>
+                    <div className="text-[11px] text-amber-700 dark:text-amber-400">Pending / Unpaid</div>
                     <div className="font-gaming font-bold text-lg text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
-                      {matchSummary?.pendingCount ?? matchParticipants.filter(p => p.payment_status === 'pending').length}
+                      {matchSummary?.pendingCount ?? matchParticipants.filter(p => p.payment_status === 'pending').length} Pending · {matchSummary?.unpaidCount ?? matchParticipants.filter(p => p.payment_status === 'unpaid').length} Unpaid
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-orange-500/5 border border-orange-500/20">
@@ -1665,7 +1724,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {(['all', 'approved', 'pending', 'rejected'] as const).map(st => (
+                      {(['all', 'approved', 'pending', 'unpaid', 'rejected'] as const).map(st => (
                         <button
                           key={st}
                           type="button"
@@ -1727,8 +1786,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                                     (e.currentTarget as HTMLImageElement).src = DEFAULT_PLAYER_AVATAR;
                                   }}
                                 />
-                                <span className="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 font-mono font-bold text-[10px]">
-                                  Slot #{p.slot_number}
+                                <span
+                                  className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
+                                    p.payment_status === 'approved'
+                                      ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                  }`}
+                                >
+                                  {p.payment_status === 'approved' ? `Slot #${p.slot_number}` : 'Unverified'}
                                 </span>
                               </div>
 
@@ -1747,10 +1812,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                                         : p.payment_status === 'rejected'
                                           ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                                          : p.payment_status === 'unpaid'
+                                            ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
                                     }`}
                                   >
-                                    {p.payment_status}
+                                    {p.payment_status === 'unpaid' ? 'Unpaid (Not Counted)' : p.payment_status}
                                   </span>
                                   {p.result && (
                                     <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-gaming font-bold text-[10px]">
@@ -1844,14 +1911,47 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                                 </>
                               )}
 
-                              <button
-                                type="button"
-                                onClick={() => handleAssignRankToParticipant(p)}
-                                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-gaming font-bold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Award className="w-3.5 h-3.5" />
-                                <span>{p.result ? `Edit Rank (#${p.result.rank})` : 'Assign Rank'}</span>
-                              </button>
+                              {p.payment_status !== 'approved' && (
+                                confirmCancelRegId === p.registration_id ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={cancellingRegId === p.registration_id}
+                                      onClick={() => handleCancelUnapprovedJoin(p.registration_id)}
+                                      className="px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white rounded-xl font-bold cursor-pointer disabled:opacity-50"
+                                    >
+                                      {cancellingRegId === p.registration_id ? 'Cancelling...' : 'Confirm Cancel'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmCancelRegId(null)}
+                                      className="px-2.5 py-1.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold cursor-pointer"
+                                    >
+                                      Keep
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmCancelRegId(p.registration_id)}
+                                    className="px-3 py-1.5 bg-red-500/10 hover:bg-red-600 text-red-600 hover:text-white border border-red-500/30 rounded-xl font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                    <span>Cancel Match</span>
+                                  </button>
+                                )
+                              )}
+
+                              {p.payment_status === 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAssignRankToParticipant(p)}
+                                  className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-gaming font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Award className="w-3.5 h-3.5" />
+                                  <span>{p.result ? `Edit Rank (#${p.result.rank})` : 'Assign Rank'}</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -1868,15 +1968,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                         ASSIGN USER RANKS &amp; WINNERS
                       </h3>
                       <p className="text-slate-500 dark:text-slate-400">
-                        Select joined players from this match to assign their Rank (#1, #2, #3...), Kills, Points, and Prize. Leaderboard &amp; player stats update automatically.
+                        Select verified players from this match to assign their Rank (#1, #2, #3...), Kills, Points, and Prize. Leaderboard &amp; player stats update automatically.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {matchParticipants.filter(p => p.payment_status !== 'rejected').length > 0 && (
+                      {matchParticipants.filter(p => p.payment_status === 'approved').length > 0 && (
                         <button
                           type="button"
                           onClick={() => {
-                            const active = matchParticipants.filter(p => p.payment_status !== 'rejected');
+                            const active = matchParticipants.filter(p => p.payment_status === 'approved');
                             const existingUids = new Set(inspectorResultsEntries.map(r => r.user_id).filter(Boolean));
                             const filled = inspectorResultsEntries.filter(r => r.user_id || String(r.player_name || '').trim());
                             const prizePool = Number(inspectedMatch.prize_pool || 0);
@@ -1976,11 +2076,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                                 className={inputCls}
                               >
                                 <option value="">-- Custom / Manual Player --</option>
-                                {matchParticipants.map(mp => (
-                                  <option key={mp.registration_id} value={mp.user_id}>
-                                    Slot #{mp.slot_number} — {mp.free_fire_ign || mp.username} (UID: {mp.free_fire_uid || 'N/A'}) [{mp.payment_status}]
-                                  </option>
-                                ))}
+                                {matchParticipants
+                                  .filter(mp => mp.payment_status === 'approved')
+                                  .map(mp => (
+                                    <option key={mp.registration_id} value={mp.user_id}>
+                                      Slot #{mp.slot_number} — {mp.free_fire_ign || mp.username} (UID: {mp.free_fire_uid || 'N/A'})
+                                    </option>
+                                  ))}
                               </select>
                             </div>
 
@@ -2301,11 +2403,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {resultsTabParticipants.filter(p => p.payment_status !== 'rejected').length > 0 && (
+                      {resultsTabParticipants.filter(p => p.payment_status === 'approved').length > 0 && (
                         <button
                           type="button"
                           onClick={() => {
-                            const active = resultsTabParticipants.filter(p => p.payment_status !== 'rejected');
+                            const active = resultsTabParticipants.filter(p => p.payment_status === 'approved');
                             const existingUids = new Set(resultsEntries.map(r => r.user_id).filter(Boolean));
                             const filled = resultsEntries.filter(r => r.user_id || String(r.player_name || '').trim());
                             const prizePool = Number(selectedTournamentForResults.prize_pool || 0);
