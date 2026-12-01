@@ -3,13 +3,13 @@ import { db } from './firebase.js';
 
 export const DEFAULT_SITE_SETTINGS: Record<string, string> = {
   site_name: 'Vlexa',
-  upi_id: 'flaxy.esports@icici',
+  upi_id: 'vlexa.esports@icici',
   whatsapp_number: '+91 99999 88888',
   whatsapp_url: 'https://wa.me/919999988888',
   support_email: '',
   contact_phone: '+91 98765 43210',
   payment_qr_url:
-    'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi%3A%2F%2Fpay%3Fpa%3Dflaxy.esports%40icici%26pn%3DFlaxy%2520Esports%26cu%3DINR',
+    'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi%3A%2F%2Fpay%3Fpa%3Dvlexa.esports%40icici%26pn%3DVlexa%26cu%3DINR',
   site_tagline: 'Vlexa – Free Fire Tournament Management Platform',
   site_description:
     'Vlexa is an independently developed Free Fire Tournament Management Platform founded and developed by Ankush Sharma, featuring competitive matches, live room schedules & rankings.',
@@ -127,7 +127,7 @@ export const DEFAULT_ROOMS = [
     status: 'scheduled',
     is_published: 1,
     room_id_code: '8492041',
-    room_password: 'FLAXY99'
+    room_password: 'VLEXA99'
   },
   {
     tournament_id: '2',

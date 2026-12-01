@@ -39,7 +39,7 @@ function MainApp() {
               githubUrl: res.settings.founder_github
             });
             try {
-              localStorage.setItem('flaxy_site_settings', JSON.stringify(res.settings));
+              localStorage.setItem('vlexa_site_settings', JSON.stringify(res.settings));
             } catch {}
           }
         })
@@ -47,9 +47,9 @@ function MainApp() {
     };
 
     loadSettings();
-    window.addEventListener('flaxy_settings_updated', loadSettings);
+    window.addEventListener('vlexa_settings_updated', loadSettings);
     return () => {
-      window.removeEventListener('flaxy_settings_updated', loadSettings);
+      window.removeEventListener('vlexa_settings_updated', loadSettings);
     };
   }, [currentView]);
 

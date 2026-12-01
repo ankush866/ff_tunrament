@@ -11,11 +11,11 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'flaxy_theme';
+const STORAGE_KEY = 'vlexa_theme';
 
 function getInitialTheme(): ThemeMode {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('flaxy_theme');
     if (saved === 'light' || saved === 'dark') {
       return saved;
     }

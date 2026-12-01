@@ -574,7 +574,7 @@ service cloud.firestore {
 
     // Tournaments (Atomic slot decrement requires simultaneous Registration creation)
     match /tournaments/{tournamentId} {
-      allow get: if isValidId(tournamentId) && (existing().is_published == 1 || hasStaffRole(['super_admin', 'tournament_manager']));
+      allow get: if isValidId(tournamentId) && (resource == null || existing().is_published == 1 || hasStaffRole(['super_admin', 'tournament_manager']));
       allow list: if resource.data.is_published == 1 || hasStaffRole(['super_admin', 'tournament_manager']);
       allow create: if isValidId(tournamentId)
         && hasStaffRole(['super_admin', 'tournament_manager'])
@@ -606,7 +606,7 @@ service cloud.firestore {
 
     // Public Room Schedule (No secret Room ID or Password)
     match /rooms/{tournamentId} {
-      allow get: if isValidId(tournamentId) && (existing().is_published == 1 || hasStaffRole(['super_admin', 'tournament_manager']));
+      allow get: if isValidId(tournamentId) && (resource == null || existing().is_published == 1 || hasStaffRole(['super_admin', 'tournament_manager']));
       allow list: if resource.data.is_published == 1 || hasStaffRole(['super_admin', 'tournament_manager']);
       allow create: if isValidId(tournamentId)
         && hasStaffRole(['super_admin', 'tournament_manager'])
@@ -660,7 +660,8 @@ service cloud.firestore {
     // Tournament Registrations (Deterministic ID: tournamentId_uid)
     match /registrations/{registrationId} {
       allow get: if isValidLongId(registrationId) && (
-        existing().payment_status == 'approved'
+        resource == null
+        || existing().payment_status == 'approved'
         || (isVerifiedUser() && existing().user_id == request.auth.uid)
         || isAdmin()
       );

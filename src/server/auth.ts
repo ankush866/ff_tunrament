@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'flaxy-auth-v4-superadmin-ankushsharma-prod-2026';
+const JWT_SECRET = process.env.JWT_SECRET || 'vlexa-auth-v4-superadmin-ankushsharma-prod-2026';
 
 export interface AuthUser {
   id: number;

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, Shield, Lock, Copy, Check, ChevronRight, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
-import { apiRequest, formatINR, formatISTTime } from '../lib/api.js';
+import { apiRequest, formatINR, formatISTTime, getCachedTournaments } from '../lib/api.js';
 
 interface LiveRoomsViewProps {
   onNavigate: (view: string, params?: any) => void;
@@ -10,10 +10,12 @@ interface LiveRoomsViewProps {
 
 export const LiveRoomsView: React.FC<LiveRoomsViewProps> = ({ onNavigate, onOpenAuth }) => {
   const { user } = useAuth();
-  const [roomsList, setRoomsList] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [roomsList, setRoomsList] = useState<any[]>(() =>
+    getCachedTournaments('all', 'all').map((t) => ({ ...t, room: null }))
+  );
+  const [loading, setLoading] = useState(() => getCachedTournaments('all', 'all').length === 0);
   const [istClock, setIstClock] = useState('');
-  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [copiedId, setCopiedId] = useState<string | number | null>(null);
 
   useEffect(() => {
     apiRequest<{ tournaments: any[] }>('/tournaments')
@@ -31,7 +33,9 @@ export const LiveRoomsView: React.FC<LiveRoomsViewProps> = ({ onNavigate, onOpen
         );
         setRoomsList(enriched);
       })
-      .catch(() => setRoomsList([]))
+      .catch(() => {
+        if (roomsList.length === 0) setRoomsList([]);
+      })
       .finally(() => setLoading(false));
 
     const interval = setInterval(() => {
@@ -41,7 +45,7 @@ export const LiveRoomsView: React.FC<LiveRoomsViewProps> = ({ onNavigate, onOpen
     return () => clearInterval(interval);
   }, [user]);
 
-  const copyCredentials = (text: string, id: number) => {
+  const copyCredentials = (text: string, id: string | number) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);

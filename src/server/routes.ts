@@ -61,7 +61,7 @@ apiRouter.post('/auth/register', rateLimiter(60000, 15), async (req: Request, re
   // Send welcome in-app notification
   await db.prepare(`
     INSERT INTO notifications (user_id, title, message, type)
-    VALUES (?, 'Welcome to Flaxy Esports!', 'Your warrior account is ready. Browse active tournaments and dominate the battleground.', 'system')
+    VALUES (?, 'Welcome to Vlexa!', 'Your warrior account is ready. Browse active tournaments and dominate the battleground.', 'system')
   `).run(user.id);
 
   syncDataBackup();

@@ -76,7 +76,7 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('flaxy_theme');
+          var saved = localStorage.getItem('vlexa_theme') || localStorage.getItem('flaxy_theme');
           if (saved === 'light') {
             document.documentElement.classList.remove('dark');
           } else {

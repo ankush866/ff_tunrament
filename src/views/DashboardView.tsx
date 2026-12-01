@@ -16,11 +16,13 @@ import {
   Mail,
   Phone,
   User as UserIcon,
-  BadgeCheck
+  BadgeCheck,
+  HelpCircle,
+  MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
 import { apiRequest, formatINR, formatISTDateTime } from '../lib/api.js';
-import { DEFAULT_MATCH_BANNER, DEFAULT_PLAYER_AVATAR, getSafeImageUrl } from '../lib/assets.js';
+import { DEFAULT_MATCH_BANNER, DEFAULT_PLAYER_AVATAR, getSafeImageUrl, normalizeWhatsAppUrl } from '../lib/assets.js';
 import { SpringActionButton, type SaveStatus } from '../components/SpringActionButton.js';
 
 interface DashboardViewProps {
@@ -98,20 +100,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
       .then(res => setSiteSettings(res.settings || {}))
       .catch(() => {});
 
-    apiRequest<{ tournaments: any[] }>('/tournaments')
-      .then(async (res) => {
-        const allT = res.tournaments || [];
-        const myRegistered: any[] = [];
-        for (const t of allT) {
-          try {
-            const detail = await apiRequest(`/tournaments/${t.id}`);
-            if (detail.registration) {
-              myRegistered.push({ ...t, registration: detail.registration, room: detail.room });
-            }
-          } catch {}
-        }
-        setMyTournaments(myRegistered);
-      })
+    apiRequest<{ tournaments: any[] }>('/tournaments/joined')
+      .then(res => setMyTournaments(res.tournaments || []))
       .catch(() => {});
 
     apiRequest<{ teams: any[]; pendingInvites: any[] }>('/teams/my')
@@ -151,7 +141,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
     try {
       await apiRequest(`/tournaments/${tid}/register`, { method: 'DELETE' });
       setMyTournaments(prev => prev.filter(t => t.id !== tid));
-      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+      window.dispatchEvent(new Event('vlexa_tournaments_updated'));
     } catch {
       // Ignore error
     } finally {
@@ -562,6 +552,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
                   </div>
                 )}
               </div>
+
+              {/* Profile Footer: Support Details */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="font-gaming font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <HelpCircle className="w-4 h-4 text-cyan-500" />
+                    <span>Support Details</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('support')}
+                    className="px-3 py-1.5 bg-cyan-500/10 hover:bg-cyan-600 border border-cyan-500/25 text-cyan-700 dark:text-cyan-400 hover:text-white font-gaming font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Open Support Ticket</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs text-slate-600 dark:text-slate-300">
+                  {siteSettings.support_email && !/flaxy\.gg/i.test(siteSettings.support_email) && (
+                    <a
+                      href={`mailto:${siteSettings.support_email}`}
+                      className="flex items-center gap-1.5 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>{siteSettings.support_email}</span>
+                    </a>
+                  )}
+                  {siteSettings.contact_phone && (
+                    <a
+                      href={`tel:${siteSettings.contact_phone.replace(/\s+/g, '')}`}
+                      className="flex items-center gap-1.5 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>{siteSettings.contact_phone}</span>
+                    </a>
+                  )}
+                  <a
+                    href={normalizeWhatsAppUrl(siteSettings.whatsapp_url || siteSettings.whatsapp_number)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+                  >
+                    <Send className="w-3.5 h-3.5 shrink-0" />
+                    <span>WhatsApp Support</span>
+                  </a>
+                </div>
+              </div>
             </div>
           )}
 
@@ -584,7 +622,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'over
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <div className="text-xs text-slate-500">Official UPI ID</div>
                   <div className="font-mono font-bold text-sm text-orange-600 dark:text-orange-400 truncate mt-1">
-                    {siteSettings.upi_id || 'flaxy.esports@icici'}
+                    {siteSettings.upi_id || 'vlexa.esports@icici'}
                   </div>
                 </div>
               </div>

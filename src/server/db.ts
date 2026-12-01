@@ -1003,29 +1003,29 @@ async function ensureLocalPreviewSchema(): Promise<void> {
 
 async function seedDefaultSettingsIfMissing(): Promise<void> {
   const defaults: [string, string][] = [
-    ['site_name', 'FLAXY ESPORTS TOURNAMENTS'],
-    ['upi_id', 'flaxy.esports@icici'],
+    ['site_name', 'Vlexa'],
+    ['upi_id', 'vlexa.esports@icici'],
     ['whatsapp_number', '+91 99999 88888'],
-    ['whatsapp_url', 'https://wa.me/919999988888?text=Hello%20Flaxy%20Esports%20Admin'],
-    ['support_email', 'official@flaxy.gg'],
+    ['whatsapp_url', 'https://wa.me/919999988888?text=Hello%20Vlexa%20Admin'],
+    ['support_email', 'official@vlexa.gg'],
     ['contact_phone', '+91 98765 43210'],
     [
       'payment_qr_url',
-      'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi%3A%2F%2Fpay%3Fpa%3Dflaxy.esports%40icici%26pn%3DFlaxy%2520Esports%26cu%3DINR'
+      'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi%3A%2F%2Fpay%3Fpa%3Dvlexa.esports%40icici%26pn%3DVlexa%26cu%3DINR'
     ],
     ['site_tagline', 'India’s #1 Premier Free Fire Tournament & Esports Arena'],
     [
       'site_description',
-      'Join daily Free Fire Solo and Duo tournaments on Flaxy. High-speed room automated scheduling, verified UPI payouts, real-time leaderboard and fair play.'
+      'Join daily Free Fire Solo and Duo tournaments on Vlexa. High-speed room automated scheduling, verified UPI payouts, real-time leaderboard and fair play.'
     ],
     [
       'footer_text',
-      '© 2026 FLAXY ESPORTS. All rights reserved. Free Fire is a registered trademark of Garena. This tournament platform is an independent esports organizer.'
+      '© 2026 Vlexa. All rights reserved. Founded & Developed by Ankush Sharma. Free Fire is a registered trademark of Garena.'
     ],
-    ['social_instagram', 'https://instagram.com/flaxy_esports'],
-    ['social_youtube', 'https://youtube.com/@flaxyesports'],
-    ['social_discord', 'https://discord.gg/flaxy'],
-    ['social_telegram', 'https://t.me/flaxyesports']
+    ['social_instagram', 'https://instagram.com/vlexa_esports'],
+    ['social_youtube', 'https://youtube.com/@vlexaesports'],
+    ['social_discord', 'https://discord.gg/vlexa'],
+    ['social_telegram', 'https://t.me/vlexaesports']
   ];
 
   for (const [k, v] of defaults) {

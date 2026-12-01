@@ -477,7 +477,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
       const refreshed = await apiRequest<{ tournaments: any[] }>('/tournaments');
       setTournaments(refreshed.tournaments || []);
       await openMatchInspector(inspectedMatch, 'ranks');
-      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+      window.dispatchEvent(new Event('vlexa_tournaments_updated'));
       setTimeout(() => setInspectorResultsSaveStatus('idle'), 2800);
     } catch (err: any) {
       setInspectorResultsSaveStatus('idle');
@@ -533,7 +533,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
       const refreshed = await apiRequest<{ tournaments: any[] }>('/tournaments').catch(() => null);
       if (refreshed?.tournaments) setTournaments(refreshed.tournaments);
       fetchStats();
-      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+      window.dispatchEvent(new Event('vlexa_tournaments_updated'));
     } catch (err: any) {
       alert(err.message || 'Could not cancel user registration.');
     } finally {
@@ -590,7 +590,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
       const refreshed = await apiRequest<{ tournaments: any[] }>('/tournaments');
       setTournaments(refreshed.tournaments || []);
-      window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+      window.dispatchEvent(new Event('vlexa_tournaments_updated'));
       setTimeout(() => setResultsSaveStatus('idle'), 2800);
     } catch (err: any) {
       setResultsSaveStatus('idle');
@@ -664,8 +664,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
       const savedSettings = res?.settings || payloadToSave;
       setSettings(savedSettings);
       try {
-        localStorage.setItem('flaxy_site_settings', JSON.stringify(savedSettings));
-        window.dispatchEvent(new Event('flaxy_settings_updated'));
+        localStorage.setItem('vlexa_site_settings', JSON.stringify(savedSettings));
+        window.dispatchEvent(new Event('vlexa_settings_updated'));
       } catch {}
       setSettingsSaveStatus('success');
       setSettingsSaved(true);
@@ -836,7 +836,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-gaming font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white">
-                FLAXY ADMIN PANEL
+                VLEXA ADMIN PANEL
               </h1>
               <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 uppercase">
                 {user?.role.replace('_', ' ')}
@@ -1327,7 +1327,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                           WhatsApp: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{p.whatsapp_number}</strong>
                         </span>
                         <a
-                          href={`https://wa.me/${p.whatsapp_number.replace(/[^0-9]/g, '')}?text=Hello%20${p.username},%20regarding%20your%20Flaxy%20tournament%20payment%20UTR%20${p.transaction_ref}`}
+                          href={`https://wa.me/${p.whatsapp_number.replace(/[^0-9]/g, '')}?text=Hello%20${p.username},%20regarding%20your%20Vlexa%20tournament%20payment%20UTR%20${p.transaction_ref}`}
                           target="_blank"
                           rel="noreferrer"
                           className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-white font-bold text-[10px] inline-flex items-center gap-1"
@@ -2277,7 +2277,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                         </label>
                         <input
                           type="text"
-                          placeholder="e.g. FLAXY99"
+                          placeholder="e.g. VLEXA99"
                           value={roomPassInput}
                           onChange={e => setRoomPassInput(e.target.value)}
                           className={`${inputCls} font-mono text-sm`}
@@ -2692,7 +2692,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                     type="text"
                     value={settings.upi_id || ''}
                     onChange={e => setSettings(prev => ({ ...prev, upi_id: e.target.value }))}
-                    placeholder="flaxy.esports@icici"
+                    placeholder="vlexa.esports@icici"
                     className={`${inputCls} font-mono text-orange-600 dark:text-orange-400`}
                   />
                 </div>
@@ -2728,7 +2728,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                     type="email"
                     value={settings.support_email || ''}
                     onChange={e => setSettings(prev => ({ ...prev, support_email: e.target.value }))}
-                    placeholder="support@flaxy.gg"
+                    placeholder="support@vlexa.gg"
                     className={inputCls}
                   />
                 </div>
@@ -2803,7 +2803,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                         type="text"
                         value={settings.social_youtube || ''}
                         onChange={e => setSettings(prev => ({ ...prev, social_youtube: e.target.value }))}
-                        placeholder="https://youtube.com/@flaxyesports"
+                        placeholder="https://youtube.com/@vlexaesports"
                         className={inputCls}
                       />
                     </div>
@@ -2815,7 +2815,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                         type="text"
                         value={settings.social_instagram || ''}
                         onChange={e => setSettings(prev => ({ ...prev, social_instagram: e.target.value }))}
-                        placeholder="https://instagram.com/flaxy_esports"
+                        placeholder="https://instagram.com/vlexa_esports"
                         className={inputCls}
                       />
                     </div>
@@ -2827,7 +2827,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                         type="text"
                         value={settings.social_discord || ''}
                         onChange={e => setSettings(prev => ({ ...prev, social_discord: e.target.value }))}
-                        placeholder="https://discord.gg/flaxy"
+                        placeholder="https://discord.gg/vlexa"
                         className={inputCls}
                       />
                     </div>
@@ -2839,7 +2839,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                         type="text"
                         value={settings.social_telegram || ''}
                         onChange={e => setSettings(prev => ({ ...prev, social_telegram: e.target.value }))}
-                        placeholder="https://t.me/flaxyesports"
+                        placeholder="https://t.me/vlexaesports"
                         className={inputCls}
                       />
                     </div>
@@ -3894,7 +3894,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onNavigate, onOp
                   if (inspectedMatch && editingTournament.id === inspectedMatch.id) {
                     await openMatchInspector(inspectedMatch, matchInspectorTab);
                   }
-                  window.dispatchEvent(new Event('flaxy_tournaments_updated'));
+                  window.dispatchEvent(new Event('vlexa_tournaments_updated'));
                 } catch (err: any) {
                   setTournamentSaveStatus('idle');
                   alert(err.message);

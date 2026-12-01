@@ -1,4 +1,4 @@
-// Flaxy Esports Firebase Firestore API Layer & Formatting Utilities
+// Vlexa Firebase Firestore API Layer & Formatting Utilities
 import {
   collection,
   doc,
@@ -62,7 +62,7 @@ function serializeDoc(d: { id: string; data: () => Record<string, any> }): Recor
   const raw = d.data() || {};
   return {
     ...raw,
-    id: raw.id || d.id,
+    id: d.id || raw.id,
     created_at: toIso(raw.createdAt) || raw.created_at || '',
     updated_at: toIso(raw.updatedAt) || raw.updated_at || ''
   };
@@ -82,21 +82,92 @@ function slugify(text: string): string {
     .slice(0, 120) || 'item';
 }
 
+const TOURNAMENTS_CACHE_KEY = 'vlexa_tournaments_cache_v1';
+let cachedTournamentsList: any[] | null = null;
+const cachedTournamentDetails = new Map<string, any>();
+let cachedRoleEntry: { uid: string; role: string; expiresAt: number } | null = null;
+
+function readStoredTournaments(): any[] | null {
+  try {
+    const raw = localStorage.getItem(TOURNAMENTS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeTournamentsCache(items: any[]): void {
+  cachedTournamentsList = items;
+  items.forEach((item) => {
+    if (item?.id) cachedTournamentDetails.set(String(item.id), item);
+    if (item?.slug) cachedTournamentDetails.set(String(item.slug), item);
+  });
+  try {
+    localStorage.setItem(TOURNAMENTS_CACHE_KEY, JSON.stringify(items.slice(0, 30)));
+  } catch {
+    // Ignore quota errors (e.g. large banners)
+  }
+}
+
+export function invalidateTournamentsCache(): void {
+  cachedTournamentsList = null;
+  cachedTournamentDetails.clear();
+  try {
+    localStorage.removeItem(TOURNAMENTS_CACHE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getCachedTournaments(modeFilter = 'all', statusFilter = 'all'): any[] {
+  const source = cachedTournamentsList || readStoredTournaments();
+  if (!source) return [];
+  let items = [...source];
+  if (modeFilter && modeFilter.toLowerCase() !== 'all') {
+    items = items.filter((t) => t.game_mode === modeFilter);
+  }
+  if (statusFilter && statusFilter.toLowerCase() !== 'all') {
+    items = items.filter((t) => t.status === statusFilter);
+  }
+  return items;
+}
+
+export function getCachedTournamentById(tid: string | number): any | null {
+  const key = String(tid || '').trim();
+  if (!key) return null;
+  if (cachedTournamentDetails.has(key)) {
+    return cachedTournamentDetails.get(key);
+  }
+  const source = cachedTournamentsList || readStoredTournaments();
+  if (!source) return null;
+  return source.find((t) => String(t.id) === key || String(t.slug) === key) || null;
+}
+
 async function getCurrentRole(): Promise<string> {
   const cu = auth.currentUser;
-  if (!cu) return 'user';
+  if (!cu) {
+    cachedRoleEntry = null;
+    return 'user';
+  }
   if (cu.email?.toLowerCase() === SUPER_ADMIN_EMAIL && cu.emailVerified) {
     return 'super_admin';
   }
+  if (cachedRoleEntry && cachedRoleEntry.uid === cu.uid && Date.now() < cachedRoleEntry.expiresAt) {
+    return cachedRoleEntry.role;
+  }
+  let resolved = 'user';
   try {
     const adminSnap = await getDoc(doc(db, 'admins', cu.uid));
     if (adminSnap.exists()) {
-      return adminSnap.data().role || 'user';
+      resolved = adminSnap.data().role || 'user';
     }
   } catch {
-    // Not an admin
+    resolved = 'user';
   }
-  return 'user';
+  cachedRoleEntry = { uid: cu.uid, role: resolved, expiresAt: Date.now() + 60000 };
+  return resolved;
 }
 
 function isStaffRole(role: string, allowed?: string[]): boolean {
@@ -153,7 +224,7 @@ function sanitizePublicSettingsOutput(settings: Record<string, string>): Record<
     out.support_email = '';
   }
   for (const sKey of ['social_instagram', 'social_youtube', 'social_discord', 'social_telegram']) {
-    if (typeof out[sKey] === 'string' && /flaxy/i.test(out[sKey])) {
+    if (typeof out[sKey] === 'string' && /(flaxy_esports|flaxyesports|discord\.gg\/flaxy)/i.test(out[sKey])) {
       out[sKey] = '';
     }
   }
@@ -323,61 +394,183 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         : query(collection(db, 'tournaments'), where('is_published', '==', 1));
       const snap = await getDocs(q);
       let items: any[] = snap.empty && !isStaffRole(role) ? [...DEFAULT_TOURNAMENTS] : snap.docs.map(serializeDoc);
+      items.sort((a, b) => String(b.match_at || '').localeCompare(String(a.match_at || '')));
+      if (!isStaffRole(role, ['super_admin', 'tournament_manager'])) {
+        writeTournamentsCache(items);
+      }
       if (modeFilter && modeFilter.toLowerCase() !== 'all') {
         items = items.filter((t) => t.game_mode === modeFilter);
       }
       if (statusFilter && statusFilter.toLowerCase() !== 'all') {
         items = items.filter((t) => t.status === statusFilter);
       }
-      items.sort((a, b) => String(b.match_at || '').localeCompare(String(a.match_at || '')));
       return { tournaments: items } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, p);
     }
   }
 
+  if (path === '/tournaments/joined' && method === 'GET') {
+    const uid = requireAuthUid();
+    try {
+      const [regSnap, paySnap, tourSnap] = await Promise.all([
+        getDocs(query(collection(db, 'registrations'), where('user_id', '==', uid))),
+        getDocs(query(collection(db, 'payments'), where('user_id', '==', uid))).catch(() => null),
+        getDocs(query(collection(db, 'tournaments'), where('is_published', '==', 1))).catch(() => null)
+      ]);
+
+      const tMap = new Map<string, any>();
+      if (tourSnap && !tourSnap.empty) {
+        tourSnap.docs.forEach((d) => {
+          const t = serializeDoc(d);
+          tMap.set(t.id, t);
+        });
+      }
+      DEFAULT_TOURNAMENTS.forEach((dt) => {
+        if (!tMap.has(dt.id)) tMap.set(dt.id, dt);
+      });
+
+      const userPayments = paySnap
+        ? paySnap.docs
+            .map(serializeDoc)
+            .filter((pay) => pay.status !== 'cancelled')
+            .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        : [];
+
+      const joined: any[] = [];
+      for (const rDoc of regSnap.docs) {
+        const reg = serializeDoc(rDoc);
+        const tid = String(reg.tournament_id || '');
+        const tournament = tMap.get(tid);
+        if (!tournament) continue;
+
+        const matchedPay = userPayments.find(
+          (pay) => pay.registration_id === reg.id || pay.tournament_id === tid
+        );
+        if (matchedPay) {
+          reg.payment_id = matchedPay.id;
+          reg.transaction_ref = matchedPay.transaction_ref;
+          reg.whatsapp_number = matchedPay.whatsapp_number || '';
+          reg.screenshot_url = matchedPay.screenshot_url || '';
+        }
+        joined.push({ ...tournament, registration: reg });
+      }
+
+      joined.sort((a, b) => String(b.match_at || '').localeCompare(String(a.match_at || '')));
+      return { tournaments: joined } as T;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'registrations');
+    }
+  }
+
   const tDetailMatch = path.match(/^\/tournaments\/([^/]+)$/);
   if (tDetailMatch && method === 'GET') {
-    const tid = decodeURIComponent(tDetailMatch[1]);
-    const p = `tournaments/${tid}`;
+    const rawTid = decodeURIComponent(tDetailMatch[1]).trim();
+    const p = `tournaments/${rawTid}`;
     try {
-      const tSnap = await getDoc(doc(db, 'tournaments', tid));
-      let tournament = tSnap.exists() ? serializeDoc(tSnap) : DEFAULT_TOURNAMENTS.find((d) => d.id === tid) || null;
+      const cu = auth.currentUser;
+      const [tSnapInitial, role] = await Promise.all([
+        getDoc(doc(db, 'tournaments', rawTid)).catch(() => null),
+        getCurrentRole()
+      ]);
+
+      let tournament: any =
+        tSnapInitial && tSnapInitial.exists() ? serializeDoc(tSnapInitial) : null;
+
+      if (!tournament) {
+        try {
+          const slugQ = isStaffRole(role, ['super_admin', 'tournament_manager'])
+            ? query(collection(db, 'tournaments'), where('slug', '==', rawTid))
+            : query(collection(db, 'tournaments'), where('slug', '==', rawTid), where('is_published', '==', 1));
+          const slugSnap = await getDocs(slugQ);
+          if (!slugSnap.empty) {
+            tournament = serializeDoc(slugSnap.docs[0]);
+          }
+        } catch {
+          // Ignore slug query fallback failure
+        }
+      }
+
+      if (!tournament) {
+        tournament =
+          DEFAULT_TOURNAMENTS.find((d) => d.id === rawTid || d.slug === rawTid) || null;
+      }
+
       if (!tournament) {
         throw new Error('Tournament not found.');
       }
 
-      let room: any = null;
-      try {
-        const rSnap = await getDoc(doc(db, 'rooms', tid));
-        if (rSnap.exists()) room = serializeDoc(rSnap);
-      } catch {
-        room = null;
-      }
+      const tid = String(tournament.id);
+      cachedTournamentDetails.set(tid, tournament);
+      if (tournament.slug) cachedTournamentDetails.set(String(tournament.slug), tournament);
+
+      const regId = cu ? `${tid}_${cu.uid}` : '';
+      const [rSnap, regSnap, pSnap] = await Promise.all([
+        getDoc(doc(db, 'rooms', tid)).catch(() => null),
+        cu ? getDoc(doc(db, 'registrations', regId)).catch(() => null) : Promise.resolve(null),
+        cu
+          ? getDocs(query(collection(db, 'payments'), where('user_id', '==', cu.uid))).catch(() => null)
+          : Promise.resolve(null)
+      ]);
+
+      const fallbackRoom = DEFAULT_ROOMS.find((r) => r.tournament_id === tid);
+      let room: any = rSnap && rSnap.exists()
+        ? serializeDoc(rSnap)
+        : fallbackRoom
+          ? { ...fallbackRoom, room_id_code: '', room_password: '' }
+          : null;
 
       let registration: any = null;
-      const cu = auth.currentUser;
-      if (cu) {
-        const regId = `${tid}_${cu.uid}`;
-        const regSnap = await getDoc(doc(db, 'registrations', regId));
-        if (regSnap.exists()) {
-          registration = serializeDoc(regSnap);
-          // Attach user's latest non-cancelled payment details safely from private /payments
+      if (regSnap && regSnap.exists()) {
+        registration = serializeDoc(regSnap);
+        if (pSnap) {
+          const matchedPay = pSnap.docs
+            .map(serializeDoc)
+            .filter((pay) => (pay.registration_id === regId || pay.tournament_id === tid) && pay.status !== 'cancelled')
+            .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+          if (matchedPay) {
+            registration.payment_id = matchedPay.id;
+            registration.transaction_ref = matchedPay.transaction_ref;
+            registration.whatsapp_number = matchedPay.whatsapp_number || '';
+            registration.screenshot_url = matchedPay.screenshot_url || '';
+          }
+        }
+      }
+
+      // Compute full room lock/unlock state in the same response for instant Room loading
+      if (room) {
+        const isStaff = isStaffRole(role, ['super_admin', 'tournament_manager']);
+        const isApproved = registration?.payment_status === 'approved';
+        const openMs = room.opening_time ? new Date(room.opening_time).getTime() : Infinity;
+        const isTimeOpen = Date.now() >= openMs || room.status === 'open' || room.status === 'live';
+        let unlocked = false;
+        if (isStaff || (isApproved && isTimeOpen)) {
           try {
-            const pSnap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', cu.uid)));
-            const matchedPay = pSnap.docs
-              .map(serializeDoc)
-              .filter((pay) => (pay.registration_id === regId || pay.tournament_id === tid) && pay.status !== 'cancelled')
-              .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
-            if (matchedPay) {
-              registration.payment_id = matchedPay.id;
-              registration.transaction_ref = matchedPay.transaction_ref;
-              registration.whatsapp_number = matchedPay.whatsapp_number || '';
-              registration.screenshot_url = matchedPay.screenshot_url || '';
+            const secSnap = await getDoc(doc(db, 'room_secrets', tid));
+            if (secSnap.exists()) {
+              const s = secSnap.data();
+              room = {
+                ...room,
+                room_id_code: s.room_id_code || '',
+                room_password: s.room_password || '',
+                locked: false
+              };
+              unlocked = true;
             }
           } catch {
-            // Ignored
+            // Leave locked if secret unreadable
           }
+        }
+        if (!unlocked) {
+          room = {
+            ...room,
+            room_id_code: '',
+            room_password: '',
+            locked: true,
+            reason: cu
+              ? 'Credentials unlock when payment is approved and room timer opens.'
+              : 'Sign in to view room access.'
+          };
         }
       }
 
@@ -390,18 +583,36 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
   const tRegisterMatch = path.match(/^\/tournaments\/([^/]+)\/register$/);
   if (tRegisterMatch && method === 'POST') {
-    const tid = decodeURIComponent(tRegisterMatch[1]);
+    const rawTid = decodeURIComponent(tRegisterMatch[1]).trim();
     const uid = requireAuthUid();
-    const regId = `${tid}_${uid}`;
-    const p = `registrations/${regId}`;
+    const p = `registrations/${rawTid}_${uid}`;
     try {
+      // Resolve actual tournament document ID if slug was passed
+      let tid = rawTid;
+      const directSnap = await getDoc(doc(db, 'tournaments', tid)).catch(() => null);
+      if (!directSnap || !directSnap.exists()) {
+        try {
+          const slugSnap = await getDocs(
+            query(collection(db, 'tournaments'), where('slug', '==', rawTid), where('is_published', '==', 1))
+          );
+          if (!slugSnap.empty) {
+            tid = slugSnap.docs[0].id;
+          }
+        } catch {
+          // Keep rawTid
+        }
+      }
+      const regId = `${tid}_${uid}`;
+
       const userSnap = await getDoc(doc(db, 'users', uid));
       const uData = userSnap.exists() ? userSnap.data() : {};
       const result = await runTransaction(db, async (tx) => {
         const tRef = doc(db, 'tournaments', tid);
         const rRef = doc(db, 'registrations', regId);
         const tSnap = await tx.get(tRef);
-        if (!tSnap.exists()) throw new Error('Match not found.');
+        if (!tSnap.exists()) {
+          throw new Error('This match is not active in the database yet. Please refresh Matches or contact Admin.');
+        }
         const existingReg = await tx.get(rRef);
         if (existingReg.exists()) {
           const d = existingReg.data();
@@ -454,6 +665,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
           entryFee
         };
       });
+      invalidateTournamentsCache();
       return result as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, p);
@@ -461,11 +673,28 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
   }
 
   if (tRegisterMatch && method === 'DELETE') {
-    const tid = decodeURIComponent(tRegisterMatch[1]);
+    const rawTid = decodeURIComponent(tRegisterMatch[1]).trim();
     const uid = requireAuthUid();
-    const regId = `${tid}_${uid}`;
-    const p = `registrations/${regId}`;
+    const p = `registrations/${rawTid}_${uid}`;
     try {
+      let tid = rawTid;
+      const directRegSnap = await getDoc(doc(db, 'registrations', `${tid}_${uid}`)).catch(() => null);
+      if (!directRegSnap || !directRegSnap.exists()) {
+        const directTSnap = await getDoc(doc(db, 'tournaments', tid)).catch(() => null);
+        if (!directTSnap || !directTSnap.exists()) {
+          try {
+            const slugSnap = await getDocs(
+              query(collection(db, 'tournaments'), where('slug', '==', rawTid), where('is_published', '==', 1))
+            );
+            if (!slugSnap.empty) {
+              tid = slugSnap.docs[0].id;
+            }
+          } catch {
+            // Keep rawTid
+          }
+        }
+      }
+      const regId = `${tid}_${uid}`;
       const regRef = doc(db, 'registrations', regId);
       const regSnap = await getDoc(regRef);
       if (!regSnap.exists()) {
@@ -495,6 +724,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
       batch.delete(regRef);
       await batch.commit();
+      invalidateTournamentsCache();
       return { success: true } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, p);
@@ -522,10 +752,12 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       const role = await getCurrentRole();
       const isStaff = isStaffRole(role, ['super_admin', 'tournament_manager']);
       let canUnlock = isStaff;
+      let isApprovedParticipant = isStaff;
 
       if (!canUnlock && cu) {
         const regSnap = await getDoc(doc(db, 'registrations', `${tid}_${cu.uid}`));
         const isApproved = regSnap.exists() && regSnap.data().payment_status === 'approved';
+        isApprovedParticipant = isApproved;
         const openMs = room.opening_time ? new Date(room.opening_time).getTime() : Infinity;
         const isTimeOpen = Date.now() >= openMs || room.status === 'open' || room.status === 'live';
         if (isApproved && isTimeOpen) {
@@ -542,7 +774,8 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
               ...room,
               room_id_code: s.room_id_code || '',
               room_password: s.room_password || '',
-              locked: false
+              locked: false,
+              isApprovedParticipant
             } as T;
           }
         } catch (secErr) {
@@ -557,6 +790,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         room_id_code: '',
         room_password: '',
         locked: true,
+        isApprovedParticipant,
         reason: cu ? 'Credentials unlock when payment is approved and room timer opens.' : 'Sign in to view room access.'
       } as T;
     } catch (err) {
@@ -627,6 +861,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
           updatedAt: serverTimestamp()
         });
         await batch.commit();
+        invalidateTournamentsCache();
         return { success: true, paymentId: existingPendingDoc.id, updated: true } as T;
       }
 
@@ -664,6 +899,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       });
 
       await batch.commit();
+      invalidateTournamentsCache();
       return { success: true, paymentId: payId } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, p);
@@ -1299,6 +1535,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         updatedAt: serverTimestamp()
       });
       await logAdminAction('CREATE_TOURNAMENT', `Created match ${body.title}`);
+      invalidateTournamentsCache();
       return { success: true, id } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `tournaments/${id}`);
@@ -1366,6 +1603,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         });
       }
       await logAdminAction('UPDATE_TOURNAMENT', `Updated match ${body.title} (slots=${totalSlots}, avail=${availSlots})`);
+      invalidateTournamentsCache();
       return { success: true, total_slots: totalSlots, available_slots: availSlots } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `tournaments/${tid}`);

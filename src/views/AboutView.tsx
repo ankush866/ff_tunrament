@@ -19,7 +19,7 @@ function normalizeHttpUrl(raw?: string | null): string {
 export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
   const [settings, setSettings] = useState<Record<string, string>>(() => {
     try {
-      return JSON.parse(localStorage.getItem('flaxy_site_settings') || '{}');
+      return JSON.parse(localStorage.getItem('vlexa_site_settings') || '{}');
     } catch {
       return {};
     }
@@ -40,7 +40,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
               githubUrl: res.settings.founder_github
             });
             try {
-              localStorage.setItem('flaxy_site_settings', JSON.stringify(res.settings));
+              localStorage.setItem('vlexa_site_settings', JSON.stringify(res.settings));
             } catch {}
           }
         })
@@ -48,9 +48,9 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
     };
 
     loadSettings();
-    window.addEventListener('flaxy_settings_updated', loadSettings);
+    window.addEventListener('vlexa_settings_updated', loadSettings);
     return () => {
-      window.removeEventListener('flaxy_settings_updated', loadSettings);
+      window.removeEventListener('vlexa_settings_updated', loadSettings);
     };
   }, []);
 

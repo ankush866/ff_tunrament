@@ -37,3 +37,64 @@ export function getSafeImageUrl(url?: string | null, fallback: string = DEFAULT_
   }
   return normalized;
 }
+
+export function normalizeSocialUrl(
+  raw?: string | null,
+  platform?: 'instagram' | 'telegram' | 'youtube' | 'discord'
+): string {
+  if (!raw) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const withoutLeadingSlashes = trimmed.replace(/^\/+/, '');
+  if (
+    /^(www\.)?(instagram\.com|instagr\.am|t\.me|telegram\.me|telegram\.dog|youtube\.com|youtu\.be|discord\.gg|discord\.com)\b/i.test(
+      withoutLeadingSlashes
+    )
+  ) {
+    return `https://${withoutLeadingSlashes}`;
+  }
+
+  const handle = withoutLeadingSlashes.replace(/^@+/, '').trim();
+  if (!handle) return '';
+
+  if (platform === 'instagram') {
+    return `https://www.instagram.com/${handle.replace(/\/+$/, '')}/`;
+  }
+  if (platform === 'telegram') {
+    return `https://t.me/${handle}`;
+  }
+  if (platform === 'youtube') {
+    return `https://www.youtube.com/@${handle.replace(/^@+/, '')}`;
+  }
+  if (platform === 'discord') {
+    return `https://discord.gg/${handle}`;
+  }
+
+  return `https://${withoutLeadingSlashes}`;
+}
+
+export function normalizeWhatsAppUrl(raw?: string | null): string {
+  if (!raw) return 'https://wa.me/919876543210';
+  const trimmed = String(raw).trim();
+  if (!trimmed || /^(javascript|data|vbscript):/i.test(trimmed)) {
+    return 'https://wa.me/919876543210';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\b/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length >= 10) {
+    return `https://wa.me/${digits}`;
+  }
+  return `https://${trimmed}`;
+}
+

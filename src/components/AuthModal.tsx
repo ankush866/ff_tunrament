@@ -249,7 +249,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   required
                   minLength={2}
                   maxLength={32}
-                  placeholder="e.g. flaxy_king"
+                  placeholder="e.g. vlexa_king"
                   value={regUsername}
                   onChange={e => setRegUsername(e.target.value)}
                   className={inputClass}
@@ -277,7 +277,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="FLAXY_OP"
+                    placeholder="VLEXA_OP"
                     value={regFfIgn}
                     onChange={e => setRegFfIgn(e.target.value)}
                     className={inputClass}

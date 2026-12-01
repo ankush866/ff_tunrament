@@ -9,7 +9,7 @@ import {
   MapPin,
   HelpCircle
 } from 'lucide-react';
-import { apiRequest, formatINR, formatISTDateTime, getTimeRemaining } from '../lib/api.js';
+import { apiRequest, formatINR, formatISTDateTime, getTimeRemaining, getCachedTournaments } from '../lib/api.js';
 import { DEFAULT_MATCH_BANNER, getSafeImageUrl } from '../lib/assets.js';
 
 interface HomeViewProps {
@@ -18,7 +18,7 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) => {
-  const [tournaments, setTournaments] = useState<any[]>([]);
+  const [tournaments, setTournaments] = useState<any[]>(() => getCachedTournaments('all', 'all'));
   const [liveStats, setLiveStats] = useState<{
     registeredWarriors: number;
     tournamentsCompleted: number;
@@ -60,8 +60,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
     };
 
     loadHomeData();
-    window.addEventListener('flaxy_tournaments_updated', loadHomeData);
-    return () => window.removeEventListener('flaxy_tournaments_updated', loadHomeData);
+    window.addEventListener('vlexa_tournaments_updated', loadHomeData);
+    return () => window.removeEventListener('vlexa_tournaments_updated', loadHomeData);
   }, []);
 
   useEffect(() => {

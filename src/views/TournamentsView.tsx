@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Trophy, Search, MapPin, Clock, ArrowRight } from 'lucide-react';
-import { apiRequest, formatINR, formatISTDateTime } from '../lib/api.js';
+import { apiRequest, formatINR, formatISTDateTime, getCachedTournaments } from '../lib/api.js';
 import { DEFAULT_MATCH_BANNER, getSafeImageUrl } from '../lib/assets.js';
 
 interface TournamentsViewProps {
@@ -9,25 +9,39 @@ interface TournamentsViewProps {
 }
 
 export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) => {
-  const [tournaments, setTournaments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedMode, setSelectedMode] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('Registration Open');
+  const [tournaments, setTournaments] = useState<any[]>(() =>
+    getCachedTournaments('all', 'Registration Open')
+  );
+  const [loading, setLoading] = useState(() =>
+    getCachedTournaments('all', 'Registration Open').length === 0
+  );
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchTournaments = () => {
-    setLoading(true);
+  const fetchTournaments = (forceSpinner = false) => {
+    const cached = getCachedTournaments(selectedMode, selectedStatus);
+    if (cached.length > 0 && !forceSpinner) {
+      setTournaments(cached);
+      setLoading(false);
+    } else if (cached.length === 0) {
+      setLoading(true);
+    }
+
     const url = `/tournaments?game_mode=${selectedMode}&map_name=all&status=${selectedStatus}`;
     apiRequest<{ tournaments: any[] }>(url)
       .then(res => setTournaments(res.tournaments || []))
-      .catch(() => setTournaments([]))
+      .catch(() => {
+        if (cached.length === 0) setTournaments([]);
+      })
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     fetchTournaments();
-    window.addEventListener('flaxy_tournaments_updated', fetchTournaments);
-    return () => window.removeEventListener('flaxy_tournaments_updated', fetchTournaments);
+    const handleRefresh = () => fetchTournaments(false);
+    window.addEventListener('vlexa_tournaments_updated', handleRefresh);
+    return () => window.removeEventListener('vlexa_tournaments_updated', handleRefresh);
   }, [selectedMode, selectedStatus]);
 
   const filteredTournaments = tournaments.filter(t =>
