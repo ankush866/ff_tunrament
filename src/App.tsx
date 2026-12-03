@@ -1,47 +1,120 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Home, Trophy, Wallet, User } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { ThemeProvider } from './context/ThemeContext.js';
 import { Navbar } from './components/Navbar.js';
 import { Footer } from './components/Footer.js';
-import { AuthModal } from './components/AuthModal.js';
-import { HomeView } from './views/HomeView.js';
-import { TournamentsView } from './views/TournamentsView.js';
-import { TournamentDetailView } from './views/TournamentDetailView.js';
-import { LiveRoomsView } from './views/LiveRoomsView.js';
-import { LeaderboardView } from './views/LeaderboardView.js';
 import { PageView } from './views/PageView.js';
-import { AboutView } from './views/AboutView.js';
-import { FaqView } from './views/FaqView.js';
-import { DashboardView } from './views/DashboardView.js';
-import { AdminPanelView } from './views/admin/AdminPanelView.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
-import { apiRequest } from './lib/api.js';
 import { applyPublicPageSeo, syncEntityGraphJsonLd } from './lib/seo.js';
+import { STATIC_LEGAL_SLUGS } from './lib/staticPages.js';
+import { apiRequest } from './lib/api.js';
+import { ensureFirestoreConnectionTested } from './lib/firebase.js';
+
+const AuthModal = lazy(() =>
+  import('./components/AuthModal.js').then((m) => ({ default: m.AuthModal }))
+);
+const HomeView = lazy(() =>
+  import('./views/HomeView.js').then((m) => ({ default: m.HomeView }))
+);
+const TournamentsView = lazy(() =>
+  import('./views/TournamentsView.js').then((m) => ({ default: m.TournamentsView }))
+);
+const TournamentDetailView = lazy(() =>
+  import('./views/TournamentDetailView.js').then((m) => ({ default: m.TournamentDetailView }))
+);
+const LiveRoomsView = lazy(() =>
+  import('./views/LiveRoomsView.js').then((m) => ({ default: m.LiveRoomsView }))
+);
+const LeaderboardView = lazy(() =>
+  import('./views/LeaderboardView.js').then((m) => ({ default: m.LeaderboardView }))
+);
+const AboutView = lazy(() =>
+  import('./views/AboutView.js').then((m) => ({ default: m.AboutView }))
+);
+const FaqView = lazy(() =>
+  import('./views/FaqView.js').then((m) => ({ default: m.FaqView }))
+);
+const DashboardView = lazy(() =>
+  import('./views/DashboardView.js').then((m) => ({ default: m.DashboardView }))
+);
+const AdminPanelView = lazy(() =>
+  import('./views/admin/AdminPanelView.js').then((m) => ({ default: m.AdminPanelView }))
+);
+
+function resolveRouteFromLocation(): { view: string; params: Record<string, any> } {
+  if (typeof window === 'undefined') return { view: 'home', params: {} };
+  const hashRoute = window.location.hash.replace(/^#/, '');
+  const rawRoute = hashRoute && hashRoute.startsWith('/') ? hashRoute : window.location.pathname;
+  const route = rawRoute.replace(/\/+$/, '') || '/';
+
+  if (route.startsWith('/tournament/')) {
+    const id = route.replace('/tournament/', '').trim();
+    if (id) {
+      return { view: 'tournament-detail', params: { id } };
+    }
+  } else if (route.startsWith('/page/')) {
+    const slug = route.replace('/page/', '').trim();
+    return { view: 'page', params: { slug } };
+  } else if (route === '/about') {
+    return { view: 'about', params: {} };
+  } else if (route === '/tournaments') {
+    return { view: 'tournaments', params: {} };
+  } else if (route === '/live-rooms') {
+    return { view: 'live-rooms', params: {} };
+  } else if (route === '/leaderboard') {
+    return { view: 'leaderboard', params: {} };
+  } else if (route === '/faq') {
+    return { view: 'faq', params: {} };
+  } else if (route === '/wallet') {
+    return { view: 'dashboard', params: { tab: 'payments' } };
+  } else if (route === '/dashboard') {
+    return { view: 'dashboard', params: { tab: 'overview' } };
+  } else if (route === '/admin') {
+    return { view: 'admin', params: {} };
+  }
+  return { view: 'home', params: {} };
+}
+
+function ViewFallback() {
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-16 text-center text-slate-500 text-sm">
+      Loading...
+    </div>
+  );
+}
 
 function MainApp() {
   const { user, isLoading } = useAuth();
-  const [currentView, setCurrentView] = useState<string>('home');
-  const [viewParams, setViewParams] = useState<any>({});
+  const initialRoute = resolveRouteFromLocation();
+  const [currentView, setCurrentView] = useState<string>(initialRoute.view);
+  const [viewParams, setViewParams] = useState<any>(initialRoute.params);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'admin_login'>('login');
 
-  // Keep site settings cached locally for footer/support
+  const isStaticLegalPage =
+    currentView === 'page' && STATIC_LEGAL_SLUGS.has(String(viewParams.slug || '').toLowerCase());
+
+  // Keep site settings cached locally for footer/support on non-static pages
   useEffect(() => {
+    if (isStaticLegalPage) return;
+
+    let active = true;
+    ensureFirestoreConnectionTested();
+
     const loadSettings = () => {
       apiRequest<{ settings: Record<string, string> }>('/settings/public')
         .then(res => {
-          if (res.settings) {
-            syncEntityGraphJsonLd({
-              founderImageUrl: res.settings.founder_photo_url,
-              siteLogoUrl: res.settings.site_logo,
-              linkedinUrl: res.settings.founder_linkedin,
-              githubUrl: res.settings.founder_github
-            });
-            try {
-              localStorage.setItem('vlexa_site_settings', JSON.stringify(res.settings));
-            } catch {}
-          }
+          if (!active || !res?.settings) return;
+          syncEntityGraphJsonLd({
+            founderImageUrl: res.settings.founder_photo_url,
+            siteLogoUrl: res.settings.site_logo,
+            linkedinUrl: res.settings.founder_linkedin,
+            githubUrl: res.settings.founder_github
+          });
+          try {
+            localStorage.setItem('vlexa_site_settings', JSON.stringify(res.settings));
+          } catch {}
         })
         .catch(() => {});
     };
@@ -49,58 +122,19 @@ function MainApp() {
     loadSettings();
     window.addEventListener('vlexa_settings_updated', loadSettings);
     return () => {
+      active = false;
       window.removeEventListener('vlexa_settings_updated', loadSettings);
     };
-  }, [currentView]);
+  }, [isStaticLegalPage]);
 
   // Handle clean URL path routes (with backward-compatible hash fallback)
   useEffect(() => {
     const handleRoute = () => {
-      const hashRoute = window.location.hash.replace(/^#/, '');
-      const rawRoute = hashRoute && hashRoute.startsWith('/') ? hashRoute : window.location.pathname;
-      const route = rawRoute.replace(/\/+$/, '') || '/';
-
-      if (route.startsWith('/tournament/')) {
-        const id = route.replace('/tournament/', '').trim();
-        if (id) {
-          setCurrentView('tournament-detail');
-          setViewParams({ id });
-        }
-      } else if (route.startsWith('/page/')) {
-        const slug = route.replace('/page/', '').trim();
-        setCurrentView('page');
-        setViewParams({ slug });
-      } else if (route === '/about') {
-        setCurrentView('about');
-        setViewParams({});
-      } else if (route === '/tournaments') {
-        setCurrentView('tournaments');
-        setViewParams({});
-      } else if (route === '/live-rooms') {
-        setCurrentView('live-rooms');
-        setViewParams({});
-      } else if (route === '/leaderboard') {
-        setCurrentView('leaderboard');
-        setViewParams({});
-      } else if (route === '/faq') {
-        setCurrentView('faq');
-        setViewParams({});
-      } else if (route === '/wallet') {
-        setCurrentView('dashboard');
-        setViewParams({ tab: 'payments' });
-      } else if (route === '/dashboard') {
-        setCurrentView('dashboard');
-        setViewParams({ tab: 'overview' });
-      } else if (route === '/admin') {
-        setCurrentView('admin');
-        setViewParams({});
-      } else {
-        setCurrentView('home');
-        setViewParams({});
-      }
+      const resolved = resolveRouteFromLocation();
+      setCurrentView(resolved.view);
+      setViewParams(resolved.params);
     };
 
-    handleRoute();
     window.addEventListener('popstate', handleRoute);
     window.addEventListener('hashchange', handleRoute);
     return () => {
@@ -156,59 +190,62 @@ function MainApp() {
         currentView={currentView}
         onNavigate={navigate}
         onOpenAuth={openAuth}
+        skipRemoteFetch={isStaticLegalPage}
       />
 
       <main className="flex-1">
-        {currentView === 'home' && (
-          <HomeView onNavigate={navigate} onOpenAuth={openAuth} />
-        )}
-
-        {currentView === 'tournaments' && (
-          <TournamentsView onNavigate={navigate} onOpenAuth={openAuth} />
-        )}
-
-        {currentView === 'tournament-detail' && (
-          <TournamentDetailView
-            tournamentId={viewParams.id || 1}
-            initialOpenPayment={Boolean(viewParams.openPayment)}
-            onNavigate={navigate}
-            onOpenAuth={openAuth}
-          />
-        )}
-
-        {currentView === 'live-rooms' && (
-          <LiveRoomsView onNavigate={navigate} onOpenAuth={openAuth} />
-        )}
-
-        {currentView === 'leaderboard' && (
-          <LeaderboardView onNavigate={navigate} />
-        )}
-
-        {currentView === 'page' && (
+        {currentView === 'page' ? (
           <PageView slug={viewParams.slug || 'about-us'} onNavigate={navigate} />
-        )}
+        ) : (
+          <Suspense fallback={<ViewFallback />}>
+            {currentView === 'home' && (
+              <HomeView onNavigate={navigate} onOpenAuth={openAuth} />
+            )}
 
-        {currentView === 'about' && (
-          <AboutView onNavigate={navigate} />
-        )}
+            {currentView === 'tournaments' && (
+              <TournamentsView onNavigate={navigate} onOpenAuth={openAuth} />
+            )}
 
-        {currentView === 'faq' && (
-          <FaqView onNavigate={navigate} />
-        )}
+            {currentView === 'tournament-detail' && (
+              <TournamentDetailView
+                tournamentId={viewParams.id || 1}
+                initialOpenPayment={Boolean(viewParams.openPayment)}
+                onNavigate={navigate}
+                onOpenAuth={openAuth}
+              />
+            )}
 
-        {currentView === 'dashboard' && (
-          <DashboardView
-            initialTab={viewParams.tab || 'overview'}
-            onNavigate={navigate}
-          />
-        )}
+            {currentView === 'live-rooms' && (
+              <LiveRoomsView onNavigate={navigate} onOpenAuth={openAuth} />
+            )}
 
-        {currentView === 'admin' && (
-          <AdminPanelView onNavigate={navigate} onOpenAuth={openAuth} />
+            {currentView === 'leaderboard' && (
+              <LeaderboardView onNavigate={navigate} />
+            )}
+
+            {currentView === 'about' && (
+              <AboutView onNavigate={navigate} />
+            )}
+
+            {currentView === 'faq' && (
+              <FaqView onNavigate={navigate} />
+            )}
+
+            {currentView === 'dashboard' && (
+              <DashboardView
+                initialTab={viewParams.tab || 'overview'}
+                onNavigate={navigate}
+              />
+            )}
+
+            {currentView === 'admin' && (
+              <AdminPanelView onNavigate={navigate} onOpenAuth={openAuth} />
+            )}
+          </Suspense>
         )}
       </main>
 
-      <Footer onNavigate={navigate} />
+      <Footer onNavigate={navigate} skipRemoteFetch={isStaticLegalPage} />
 
       {/* Mobile Bottom Navigation: Strictly 4 Simple Options (Home, Match, Wallet, Profile) */}
       <nav
@@ -286,12 +323,16 @@ function MainApp() {
         </div>
       </nav>
 
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        initialMode={authMode}
-        onNavigate={navigate}
-      />
+      {isAuthOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={isAuthOpen}
+            onClose={() => setIsAuthOpen(false)}
+            initialMode={authMode}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -52,43 +52,85 @@ const PAGE_DESCRIPTIONS: Record<string, { title: string; h1: string; description
     title: 'About Vlexa – Free Fire Tournament Platform',
     h1: 'About Vlexa',
     description: 'Learn about Vlexa, an independently developed Free Fire Tournament Management Platform.',
-    body: '<p>Vlexa is an independently developed Free Fire Tournament Management Platform founded and developed by <a href="/about">Ankush Sharma</a>.</p>'
+    body: `
+      <h2>Welcome to Vlexa</h2>
+      <p>Vlexa is an independently developed Free Fire Tournament Management Platform founded and developed by <a href="/about">Ankush Sharma</a>.</p>
+      <p>Our goal is to provide mobile esports players with an organized, transparent arena for competitive Solo, Duo, and Squad matches with clear IST schedules, verified slot tracking, and fair play enforcement.</p>
+    `.trim()
   },
   'contact-us': {
     title: 'Contact Support | Vlexa',
     h1: 'Contact Support',
     description: 'Reach Vlexa tournament support via help tickets or official helpline channels.',
-    body: '<p>Reach Vlexa support via Support Tickets inside your player account or our WhatsApp helpline.</p>'
+    body: `
+      <h2>Contact Vlexa Support</h2>
+      <p>Reach Vlexa support via Support Tickets inside your player account or our WhatsApp helpline listed in your Profile footer.</p>
+      <p>Developer &amp; founder details are available on <a href="/about">About the Founder</a>.</p>
+    `.trim()
   },
   'privacy-policy': {
     title: 'Privacy Policy | Vlexa',
     h1: 'Privacy Policy',
     description: 'Read how Vlexa handles tournament registration data and player privacy.',
-    body: '<p>Your Vlexa account information and tournament verification records are protected and used strictly for match operations.</p>'
+    body: `
+      <h2>Player Privacy &amp; Data Protection</h2>
+      <p>At Vlexa, we respect player privacy and only collect the information strictly needed to operate competitive Free Fire tournaments, verify match entries, and distribute prizes.</p>
+      <h3>Information We Collect</h3>
+      <ul>
+        <li>Google Sign-In account identity (name, email address, and profile avatar).</li>
+        <li>Player profile fields (username, Free Fire UID, In-Game Name, and WhatsApp contact number).</li>
+        <li>UPI transaction references (UTR) and payment screenshots uploaded for tournament entry verification.</li>
+      </ul>
+      <h3>How We Use Your Data</h3>
+      <p>Account information and verification records are protected under database security rules and used strictly to assign match slots, verify entry fees, unlock Room ID credentials, and coordinate prize payouts.</p>
+      <p>Vlexa does not sell or trade player personal data to third-party advertisers. See also our <a href="/page/terms-and-conditions">Terms &amp; Conditions</a> and <a href="/page/refund-policy">Refund Policy</a>.</p>
+    `.trim()
   },
   'terms-and-conditions': {
     title: 'Terms & Conditions | Vlexa',
     h1: 'Terms &amp; Conditions',
     description: 'Review official platform terms and conditions for participating on Vlexa.',
-    body: '<p>Tournament slots are confirmed after verification on Vlexa. Sharing private room credentials with non-participants leads to disqualification.</p>'
+    body: `
+      <h2>Platform Terms &amp; Tournament Eligibility</h2>
+      <p>By participating in tournaments on Vlexa, you agree to comply with platform rules, fair play standards, and entry verification procedures.</p>
+      <h3>Registration &amp; Verification</h3>
+      <ul>
+        <li>Players must register with an accurate Free Fire UID, In-Game Name (IGN), and valid WhatsApp number.</li>
+        <li>Tournament slots are confirmed only after completing submission and receiving Admin verification of your UPI payment.</li>
+        <li>Unpaid or incomplete registration attempts do not reserve a room slot and may be cancelled prior to approval.</li>
+      </ul>
+      <h3>Room Conduct &amp; Fair Play</h3>
+      <p>All Vlexa matches are strictly mobile-only (Android / iOS). PC emulators, scripts, hacks, teaming, and sharing Room IDs with non-participants lead to immediate disqualification. Review our <a href="/page/refund-policy">Refund Policy</a> and <a href="/page/tournament-rules">Tournament Rules</a>.</p>
+    `.trim()
   },
   'refund-policy': {
     title: 'Refund Policy | Vlexa',
     h1: 'Refund Policy',
     description: 'Understand match cancellation and entry fee refund guidelines on Vlexa.',
-    body: '<p>Full refunds are issued within 24 hours if a scheduled match is cancelled by Vlexa organizers.</p>'
+    body: `
+      <h2>Match Cancellation &amp; Refunds</h2>
+      <p>Full refunds are issued within 24 hours if a scheduled match is cancelled by Vlexa organizers due to technical issues or insufficient lobby capacity.</p>
+      <p>Unapproved or cancelled registration attempts before Admin approval do not consume a verified slot. Disqualification due to rule violations or failure to join before room closing time is non-refundable.</p>
+    `.trim()
   },
   'tournament-rules': {
     title: 'Tournament Rules & Fair Play | Vlexa',
     h1: 'Tournament Rules &amp; Fair Play',
     description: 'Read official Free Fire mobile tournament rules and fair play policies on Vlexa.',
-    body: '<p>Official Free Fire Battle Royale scoring rules on Vlexa: mobile-only lobbies, no emulators, scripts, or teaming.</p>'
+    body: `
+      <h2>Official Free Fire Battle Royale Rules</h2>
+      <p>Official Free Fire Battle Royale scoring rules on Vlexa: 1st Place (Booyah) 12 pts, 2nd Place 9 pts, 3rd Place 8 pts, plus 1 pt per elimination.</p>
+      <p>Mobile-only lobbies (Android / iOS). No PC emulators, scripts, GFX tools, or teaming allowed.</p>
+    `.trim()
   },
   'fair-play-policy': {
     title: 'Fair Play & Anti-Cheat Policy | Vlexa',
     h1: 'Fair Play &amp; Anti-Cheat Policy',
     description: 'Review Vlexa fair play standards and zero-tolerance anti-cheat guidelines for Free Fire.',
-    body: '<p>Vlexa enforces a strict zero-tolerance policy against aimbots, wallhacks, teaming, and unauthorized third-party tools.</p>'
+    body: `
+      <h2>Fair Play &amp; Anti-Cheat Standards</h2>
+      <p>Vlexa enforces a strict zero-tolerance policy against aimbots, wallhacks, teaming, and unauthorized third-party tools or PC emulators.</p>
+    `.trim()
   }
 };
 

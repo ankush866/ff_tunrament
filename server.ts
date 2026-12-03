@@ -234,6 +234,12 @@ async function startServer() {
             res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
           } else if (filePath.endsWith('.svg')) {
             res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+          } else if (filePath.endsWith('.woff2')) {
+            res.setHeader('Content-Type', 'font/woff2');
+          } else if (filePath.endsWith('.jpg') || filePath.endsWith('.jpeg')) {
+            res.setHeader('Content-Type', 'image/jpeg');
+          } else if (filePath.endsWith('.png')) {
+            res.setHeader('Content-Type', 'image/png');
           }
           res.setHeader('X-Content-Type-Options', 'nosniff');
         }

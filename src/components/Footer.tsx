@@ -5,9 +5,10 @@ import { sanitizeVlexaSeoText } from '../lib/seo.js';
 
 interface FooterProps {
   onNavigate: (view: string, params?: any) => void;
+  skipRemoteFetch?: boolean;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({ onNavigate, skipRemoteFetch = false }) => {
   const [settings, setSettings] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem('vlexa_site_settings') || '{}');
@@ -17,6 +18,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   });
 
   useEffect(() => {
+    if (skipRemoteFetch) return;
     const loadSettings = () => {
       apiRequest<{ settings: Record<string, string> }>('/settings/public')
         .then(res => {
@@ -35,7 +37,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
     return () => {
       window.removeEventListener('vlexa_settings_updated', loadSettings);
     };
-  }, []);
+  }, [skipRemoteFetch]);
 
   const youtubeUrl = normalizeSocialUrl(settings.social_youtube, 'youtube');
   const instagramUrl = normalizeSocialUrl(settings.social_instagram, 'instagram');

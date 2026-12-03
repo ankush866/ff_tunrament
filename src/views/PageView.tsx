@@ -1,22 +1,55 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, ArrowLeft, Clock, Share2, Check, AlertCircle } from 'lucide-react';
-import { apiRequest, formatISTDateTime } from '../lib/api.js';
 import { applyPublicPageSeo } from '../lib/seo.js';
+import { getStaticPageBySlug } from '../lib/staticPages.js';
+import { apiRequest } from '../lib/api.js';
 
 interface PageViewProps {
   slug: string;
   onNavigate: (view: string, params?: any) => void;
 }
 
+function formatPolicyDate(dateInput?: string): string {
+  if (!dateInput) return '21 Nov 2026, IST';
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '21 Nov 2026, IST';
+  return (
+    d.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    }) + ' IST'
+  );
+}
+
 export const PageView: React.FC<PageViewProps> = ({ slug, onNavigate }) => {
-  const [page, setPage] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const staticMatch = getStaticPageBySlug(slug);
+  const [page, setPage] = useState<any>(() => staticMatch);
+  const [loading, setLoading] = useState<boolean>(() => !staticMatch);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    const localStatic = getStaticPageBySlug(slug);
+    if (localStatic) {
+      setPage(localStatic);
+      setLoading(false);
+      applyPublicPageSeo('page', {
+        slug,
+        metaTitle: localStatic.meta_title || `${localStatic.title} | Vlexa`,
+        metaDescription: localStatic.meta_description || undefined
+      });
+      return;
+    }
+
+    let active = true;
     setLoading(true);
     apiRequest<{ page: any }>(`/cms/pages/${slug}`)
-      .then(res => {
+      .then((res) => {
+        if (!active) return;
         setPage(res.page);
         if (res.page) {
           applyPublicPageSeo('page', {
@@ -26,8 +59,16 @@ export const PageView: React.FC<PageViewProps> = ({ slug, onNavigate }) => {
           });
         }
       })
-      .catch(() => setPage(null))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setPage(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
   const handleShare = () => {
@@ -37,6 +78,30 @@ export const PageView: React.FC<PageViewProps> = ({ slug, onNavigate }) => {
       navigator.clipboard.writeText(window.location.href);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleContentClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    const anchor = target?.closest('a');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!href.startsWith('/')) return;
+    e.preventDefault();
+    if (href === '/about') {
+      onNavigate('about');
+    } else if (href === '/tournaments') {
+      onNavigate('tournaments');
+    } else if (href === '/live-rooms') {
+      onNavigate('live-rooms');
+    } else if (href === '/leaderboard') {
+      onNavigate('leaderboard');
+    } else if (href === '/faq') {
+      onNavigate('faq');
+    } else if (href.startsWith('/page/')) {
+      onNavigate('page', { slug: href.slice('/page/'.length).trim() });
+    } else {
+      onNavigate('home');
     }
   };
 
@@ -90,12 +155,13 @@ export const PageView: React.FC<PageViewProps> = ({ slug, onNavigate }) => {
           <div className="flex items-center gap-3 text-xs text-slate-500">
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              Updated: {formatISTDateTime(page.updated_at)}
+              Updated: {formatPolicyDate(page.updated_at)}
             </span>
           </div>
         </header>
 
         <div
+          onClick={handleContentClick}
           className="text-slate-700 dark:text-slate-300 text-sm leading-relaxed space-y-4 [&_h2]:font-gaming [&_h2]:text-xl [&_h2]:text-slate-900 dark:[&_h2]:text-white [&_h2]:font-bold [&_h2]:mt-5 [&_h3]:font-gaming [&_h3]:text-base [&_h3]:text-orange-600 dark:[&_h3]:text-orange-400 [&_h3]:font-bold [&_h3]:mt-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-1 [&_strong]:text-slate-900 dark:[&_strong]:text-white [&_a]:text-orange-600 dark:[&_a]:text-orange-400 [&_a]:underline"
           dangerouslySetInnerHTML={{ __html: page.content }}
         />

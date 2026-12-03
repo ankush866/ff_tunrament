@@ -1,5 +1,6 @@
 import { doc, getDoc, getDocs, collection, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { STATIC_PAGES } from './staticPages.js';
 
 export const DEFAULT_SITE_SETTINGS: Record<string, string> = {
   site_name: 'Vlexa',
@@ -212,85 +213,7 @@ export const DEFAULT_NAVIGATION = [
   { id: '12', label: 'Contact Us', url: '/page/contact-us', target: '_self', sort_order: 6, is_visible: 1, is_footer: 1 }
 ];
 
-export const DEFAULT_PAGES = [
-  {
-    id: '1',
-    title: 'About Us',
-    slug: 'about-us',
-    content: '<h2>Welcome to Vlexa</h2><p>Vlexa is an independently developed Free Fire Tournament Management Platform founded and developed by Ankush Sharma.</p>',
-    meta_title: 'About Vlexa – Free Fire Tournament Platform',
-    meta_description: 'About Vlexa, an independently developed Free Fire competitive tournament platform.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  },
-  {
-    id: '2',
-    title: 'Contact Us',
-    slug: 'contact-us',
-    content: '<h2>Contact Support</h2><p>Reach Vlexa support via Support Tickets inside your dashboard or WhatsApp helpline.</p>',
-    meta_title: 'Contact Support | Vlexa',
-    meta_description: 'Contact support for Vlexa tournaments.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  },
-  {
-    id: '3',
-    title: 'Privacy Policy',
-    slug: 'privacy-policy',
-    content: '<h2>Privacy Policy</h2><p>Your Vlexa account info and UPI receipts are protected under security rules and used only for tournament verification.</p>',
-    meta_title: 'Privacy Policy | Vlexa',
-    meta_description: 'Read how Vlexa handles tournament registration data and player privacy.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  },
-  {
-    id: '4',
-    title: 'Terms & Conditions',
-    slug: 'terms-and-conditions',
-    content: '<h2>Terms & Conditions</h2><p>Slots are confirmed after Admin UPI verification on Vlexa. Sharing Room IDs with non-participants leads to disqualification.</p>',
-    meta_title: 'Terms & Conditions | Vlexa',
-    meta_description: 'Review official platform terms and conditions for participating on Vlexa.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  },
-  {
-    id: '5',
-    title: 'Refund Policy',
-    slug: 'refund-policy',
-    content: '<h2>Refund Policy</h2><p>Full refunds are issued within 24 hours if a match is cancelled by Vlexa organizers.</p>',
-    meta_title: 'Refund Policy | Vlexa',
-    meta_description: 'Understand match cancellation and entry fee refund guidelines on Vlexa.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  },
-  {
-    id: '6',
-    title: 'Tournament Rules',
-    slug: 'tournament-rules',
-    content: '<h2>Official Free Fire Rules</h2><ul><li>1st Place (Booyah): 12 pts, 2nd: 9 pts, 3rd: 8 pts + 1 pt/kill.</li><li>Mobile only. No emulators or scripts.</li></ul>',
-    meta_title: 'Tournament Rules & Fair Play | Vlexa',
-    meta_description: 'Read official Free Fire mobile tournament rules and fair play policies on Vlexa.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  },
-  {
-    id: '7',
-    title: 'Fair Play Policy',
-    slug: 'fair-play-policy',
-    content: '<h2>Fair Play & Anti-Cheat</h2><p>Vlexa enforces a strict zero-tolerance policy against aimbots, wallhacks, teaming, and PC emulators.</p>',
-    meta_title: 'Fair Play & Anti-Cheat Policy | Vlexa',
-    meta_description: 'Review Vlexa fair play standards and zero-tolerance anti-cheat guidelines for Free Fire.',
-    is_published: 1,
-    is_system: 1,
-    version: 1
-  }
-];
+export const DEFAULT_PAGES = STATIC_PAGES;
 
 export const DEFAULT_HOMEPAGE_SECTIONS = [
   { id: '1', section_key: 'hero', title: 'DOMINATE THE BATTLEFIELD', subtitle: 'Free Fire Esports Tournaments', content_json: '{}', sort_order: 1, is_enabled: 1 },

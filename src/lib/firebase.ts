@@ -11,6 +11,7 @@ import {
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { isStaticLegalPath } from './staticPages.js';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -89,7 +90,11 @@ export function handleFirestoreError(
   throw new Error(serialized);
 }
 
+let connectionTested = false;
+
 export async function testConnection(): Promise<void> {
+  if (connectionTested) return;
+  connectionTested = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -99,7 +104,15 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+export function ensureFirestoreConnectionTested(): void {
+  if (!connectionTested) {
+    void testConnection();
+  }
+}
+
+if (!isStaticLegalPath()) {
+  void testConnection();
+}
 
 export function compressImageDataUrl(
   dataUrl: string,

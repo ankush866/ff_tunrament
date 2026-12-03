@@ -30,17 +30,31 @@ interface NavbarProps {
   currentView: string;
   onNavigate: (view: string, params?: any) => void;
   onOpenAuth: (mode?: 'login' | 'register' | 'admin_login') => void;
+  skipRemoteFetch?: boolean;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenAuth }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  currentView,
+  onNavigate,
+  onOpenAuth,
+  skipRemoteFetch = false
+}) => {
   const { user, isLoading, logout, notifications, unreadCount, markNotificationRead, markAllNotificationsRead } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-  const [siteName, setSiteName] = useState('Vlexa');
+  const [siteName, setSiteName] = useState(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem('vlexa_site_settings') || '{}');
+      return cached?.site_name || 'Vlexa';
+    } catch {
+      return 'Vlexa';
+    }
+  });
 
   useEffect(() => {
+    if (skipRemoteFetch) return;
     apiRequest<{ announcements: any[] }>('/announcements')
       .then(res => setAnnouncements(res.announcements || []))
       .catch(() => {});
@@ -56,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenA
     loadSiteName();
     window.addEventListener('vlexa_settings_updated', loadSiteName);
     return () => window.removeEventListener('vlexa_settings_updated', loadSiteName);
-  }, []);
+  }, [skipRemoteFetch]);
 
   useEffect(() => {
     if (!showMobileMenu) return;

@@ -86,6 +86,10 @@ const TOURNAMENTS_CACHE_KEY = 'vlexa_tournaments_cache_v1';
 let cachedTournamentsList: any[] | null = null;
 const cachedTournamentDetails = new Map<string, any>();
 let cachedRoleEntry: { uid: string; role: string; expiresAt: number } | null = null;
+let cachedPublicSettings: { data: { settings: Record<string, string> }; expiresAt: number } | null = null;
+let inflightPublicSettings: Promise<{ settings: Record<string, string> }> | null = null;
+let cachedPublicAnnouncements: { data: { announcements: any[] }; expiresAt: number } | null = null;
+let inflightPublicAnnouncements: Promise<{ announcements: any[] }> | null = null;
 
 function readStoredTournaments(): any[] | null {
   try {
@@ -257,20 +261,35 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
   // ---------------------------------------------------------
   if (path === '/settings/public' && method === 'GET') {
     const p = 'settings/public';
-    try {
-      const snap = await getDoc(doc(db, 'settings', 'public'));
-      if (!snap.exists()) {
-        return { settings: sanitizePublicSettingsOutput({ ...DEFAULT_SITE_SETTINGS }) } as T;
-      }
-      const data = snap.data();
-      const merged: Record<string, string> = { ...DEFAULT_SITE_SETTINGS };
-      for (const k of Object.keys(DEFAULT_SITE_SETTINGS)) {
-        if (typeof data[k] === 'string') merged[k] = data[k];
-      }
-      return { settings: sanitizePublicSettingsOutput(merged) } as T;
-    } catch (err) {
-      handleFirestoreError(err, OperationType.GET, p);
+    if (cachedPublicSettings && Date.now() < cachedPublicSettings.expiresAt) {
+      return cachedPublicSettings.data as T;
     }
+    if (inflightPublicSettings) {
+      return (await inflightPublicSettings) as T;
+    }
+    inflightPublicSettings = (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'settings', 'public'));
+        if (!snap.exists()) {
+          const fallback = { settings: sanitizePublicSettingsOutput({ ...DEFAULT_SITE_SETTINGS }) };
+          cachedPublicSettings = { data: fallback, expiresAt: Date.now() + 60000 };
+          return fallback;
+        }
+        const data = snap.data();
+        const merged: Record<string, string> = { ...DEFAULT_SITE_SETTINGS };
+        for (const k of Object.keys(DEFAULT_SITE_SETTINGS)) {
+          if (typeof data[k] === 'string') merged[k] = data[k];
+        }
+        const result = { settings: sanitizePublicSettingsOutput(merged) };
+        cachedPublicSettings = { data: result, expiresAt: Date.now() + 60000 };
+        return result;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, p);
+      } finally {
+        inflightPublicSettings = null;
+      }
+    })();
+    return (await inflightPublicSettings) as T;
   }
 
   if (path === '/admin/settings' && method === 'PUT') {
@@ -339,6 +358,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
           updatedAt: serverTimestamp()
         });
       }
+      cachedPublicSettings = { data: { settings: sanitizePublicSettingsOutput(cleanPayload) }, expiresAt: Date.now() + 60000 };
       await logAdminAction('UPDATE_SETTINGS', 'Updated global website, UPI & social settings');
       return { success: true, settings: cleanPayload } as T;
     } catch (err) {
@@ -1004,19 +1024,42 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
   if ((path === '/announcements' || path === '/admin/announcements') && method === 'GET') {
     const role = await getCurrentRole();
-    try {
-      const q = isStaffRole(role, ['super_admin', 'content_manager'])
-        ? collection(db, 'announcements')
-        : query(collection(db, 'announcements'), where('is_published', '==', 1));
-      const snap = await getDocs(q);
-      const rawAnn: any[] = snap.empty && !isStaffRole(role) ? [...DEFAULT_ANNOUNCEMENTS] : snap.docs.map(serializeDoc);
-      const announcements = rawAnn.sort(
-        (a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
-      );
-      return { announcements } as T;
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'announcements');
+    const isStaff = isStaffRole(role, ['super_admin', 'content_manager']);
+    if (path === '/announcements' && !isStaff) {
+      if (cachedPublicAnnouncements && Date.now() < cachedPublicAnnouncements.expiresAt) {
+        return cachedPublicAnnouncements.data as T;
+      }
+      if (inflightPublicAnnouncements) {
+        return (await inflightPublicAnnouncements) as T;
+      }
     }
+    const loadPromise = (async () => {
+      try {
+        const q = isStaff
+          ? collection(db, 'announcements')
+          : query(collection(db, 'announcements'), where('is_published', '==', 1));
+        const snap = await getDocs(q);
+        const rawAnn: any[] = snap.empty && !isStaffRole(role) ? [...DEFAULT_ANNOUNCEMENTS] : snap.docs.map(serializeDoc);
+        const announcements = rawAnn.sort(
+          (a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
+        );
+        const res = { announcements };
+        if (path === '/announcements' && !isStaff) {
+          cachedPublicAnnouncements = { data: res, expiresAt: Date.now() + 60000 };
+        }
+        return res;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.LIST, 'announcements');
+      } finally {
+        if (path === '/announcements' && !isStaff) {
+          inflightPublicAnnouncements = null;
+        }
+      }
+    })();
+    if (path === '/announcements' && !isStaff) {
+      inflightPublicAnnouncements = loadPromise;
+    }
+    return (await loadPromise) as T;
   }
 
   if (path === '/cms/pages' && method === 'GET') {
@@ -2507,6 +2550,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         }
       }
 
+      cachedPublicAnnouncements = null;
       return { success: true, id } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `announcements/${id}`);
@@ -2518,6 +2562,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
     const aid = decodeURIComponent(annDelMatch[1]);
     try {
       await deleteDoc(doc(db, 'announcements', aid));
+      cachedPublicAnnouncements = null;
       return { success: true } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `announcements/${aid}`);
