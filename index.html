@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
     <meta name="google-site-verification" content="w5vH6D6a73VpKZQtRy213inBdfuMUb6MYF8ohIIpp48" />
     <meta name="robots" content="index, follow" />
     <title>Vlexa – Free Fire Tournament Platform</title>
@@ -82,6 +82,12 @@
           } else {
             document.documentElement.classList.add('dark');
           }
+          var ua = navigator.userAgent || '';
+          var isAndroid = /Android/i.test(ua);
+          var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+          document.documentElement.setAttribute('data-platform', isAndroid ? 'android' : isIOS ? 'ios' : 'desktop');
+          var w = window.innerWidth || 1280;
+          document.documentElement.setAttribute('data-layout', w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop');
         } catch (e) {}
       })();
     </script>

@@ -10,6 +10,7 @@ import { applyPublicPageSeo, syncEntityGraphJsonLd } from './lib/seo.js';
 import { STATIC_LEGAL_SLUGS } from './lib/staticPages.js';
 import { apiRequest } from './lib/api.js';
 import { ensureFirestoreConnectionTested } from './lib/firebase.js';
+import { useDevice } from './lib/device.js';
 
 const AuthModal = lazy(() =>
   import('./components/AuthModal.js').then((m) => ({ default: m.AuthModal }))
@@ -212,6 +213,7 @@ function MainApp() {
     setIsAuthOpen(true);
   };
 
+  const device = useDevice();
   const isHomeActive = currentView === 'home';
   const isMatchActive =
     currentView === 'tournaments' ||
@@ -231,7 +233,13 @@ function MainApp() {
         : 'page-transition-up';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white pb-24 md:pb-0 transition-colors duration-200">
+    <div
+      data-platform={device.platform}
+      data-layout={device.layout}
+      className={`min-h-[100dvh] bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white transition-colors duration-200 ${
+        device.isMobile ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]' : 'pb-0'
+      }`}
+    >
       {routeTick > 0 && (
         <div
           key={`progress-${routeTick}`}
@@ -306,7 +314,7 @@ function MainApp() {
       {/* Mobile Bottom Navigation: Strictly 4 Straight Options (Home, Match, Wallet, Profile) */}
       <nav
         aria-label="Primary bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.45)] safe-bottom safe-x"
       >
         <div className="max-w-lg mx-auto grid grid-cols-4 items-center h-16 px-2">
           {/* 1. Home */}

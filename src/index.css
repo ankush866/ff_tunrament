@@ -18,10 +18,11 @@
 
   html, body {
     width: 100%;
-    overflow-x: clip;
-    -webkit-overflow-scrolling: touch;
+    min-height: 100%;
+    min-height: 100dvh;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -29,6 +30,12 @@
     line-height: 1.55;
     letter-spacing: -0.006em;
     touch-action: pan-y pinch-zoom;
+    overscroll-behavior-y: auto;
+  }
+
+  html[data-platform="ios"] body,
+  html[data-platform="android"] body {
+    -webkit-overflow-scrolling: touch;
   }
 
   .dark body {
@@ -126,25 +133,44 @@
   }
 }
 
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .page-transition-forward {
-  animation: pageEnterForward 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: pageEnterForward 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .page-transition-backward {
-  animation: pageEnterBackward 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: pageEnterBackward 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .page-transition-up {
-  animation: pageEnterUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: pageEnterUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .route-progress-bar {
   transform-origin: left center;
   animation: routeProgressSweep 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
