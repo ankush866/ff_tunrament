@@ -98,9 +98,126 @@
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
     </noscript>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f97316'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>" />
+    <style>
+      html, body {
+        margin: 0;
+        background-color: #f8fafc;
+        color: #0f172a;
+      }
+      html.dark, html.dark body {
+        background-color: #020617;
+        color: #f1f5f9;
+      }
+      .vlexa-boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 24px;
+        background-color: #f8fafc;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        z-index: 9999;
+      }
+      html.dark .vlexa-boot {
+        background-color: #020617;
+      }
+      .vlexa-boot-logo {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #f97316 0%, #dc2626 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 10px 28px -6px rgba(249, 115, 22, 0.45);
+      }
+      .vlexa-boot-title {
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: #0f172a;
+        line-height: 1.2;
+      }
+      html.dark .vlexa-boot-title {
+        color: #f8fafc;
+      }
+      .vlexa-boot-track {
+        width: 136px;
+        height: 3px;
+        border-radius: 9999px;
+        background-color: rgba(148, 163, 184, 0.25);
+        overflow: hidden;
+        position: relative;
+      }
+      .vlexa-boot-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 48%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #f97316 0%, #fbbf24 50%, #ea580c 100%);
+        animation: vlexaBootSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes vlexaBootSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(230%); }
+      }
+      .vlexa-noscript {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 32px 20px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      .vlexa-noscript nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+        margin-bottom: 24px;
+      }
+      .vlexa-noscript a {
+        color: #f97316;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .vlexa-noscript footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid rgba(148, 163, 184, 0.25);
+        font-size: 14px;
+        opacity: 0.85;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .vlexa-boot-bar {
+          animation: none;
+          width: 100%;
+          transform: none;
+        }
+      }
+    </style>
+    <noscript><style>.vlexa-boot{display:none!important}</style></noscript>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-orange-500 selection:text-white transition-colors duration-200">
-    <div id="root"></div>
+    <div id="root">
+      <div class="vlexa-boot" role="status" aria-label="Loading Vlexa">
+        <div class="vlexa-boot-logo" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+          </svg>
+        </div>
+        <div class="vlexa-boot-title">Vlexa</div>
+        <div class="vlexa-boot-track" aria-hidden="true">
+          <div class="vlexa-boot-bar"></div>
+        </div>
+      </div>
+    </div>
+    <!--SEO_NOSCRIPT_FALLBACK-->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

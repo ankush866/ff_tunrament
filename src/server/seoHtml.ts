@@ -434,10 +434,12 @@ export function applyServerSeoToHtml(html: string, reqPath: string): string {
   }
 
   if (spec.crawlerBodyHtml) {
-    out = out.replace(
-      /<div\s+id="root"><\/div>/i,
-      `<div id="root">${spec.crawlerBodyHtml}</div>`
-    );
+    const noscriptBlock = `<noscript><div class="vlexa-noscript">${spec.crawlerBodyHtml}</div></noscript>`;
+    if (out.includes('<!--SEO_NOSCRIPT_FALLBACK-->')) {
+      out = out.replace('<!--SEO_NOSCRIPT_FALLBACK-->', noscriptBlock);
+    } else {
+      out = out.replace(/<\/body>/i, `${noscriptBlock}\n  </body>`);
+    }
   }
 
   return out;
