@@ -76,10 +76,29 @@ function resolveRouteFromLocation(): { view: string; params: Record<string, any>
   return { view: 'home', params: {} };
 }
 
+const VIEW_ORDER: Record<string, number> = {
+  home: 0,
+  tournaments: 1,
+  'tournament-detail': 2,
+  'live-rooms': 3,
+  leaderboard: 4,
+  faq: 5,
+  about: 6,
+  page: 7,
+  dashboard: 8,
+  admin: 9
+};
+
 function ViewFallback() {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-16 text-center text-slate-500 text-sm">
-      Loading...
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-5 animate-pulse">
+      <div className="h-7 w-48 rounded-lg bg-slate-200/80 dark:bg-slate-800/80" />
+      <div className="h-4 w-72 max-w-full rounded-md bg-slate-200/70 dark:bg-slate-800/70" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+        <div className="h-40 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70" />
+        <div className="h-40 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70" />
+        <div className="h-40 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70 hidden lg:block" />
+      </div>
     </div>
   );
 }
@@ -89,6 +108,8 @@ function MainApp() {
   const initialRoute = resolveRouteFromLocation();
   const [currentView, setCurrentView] = useState<string>(initialRoute.view);
   const [viewParams, setViewParams] = useState<any>(initialRoute.params);
+  const [navDirection, setNavDirection] = useState<'forward' | 'backward' | 'up'>('up');
+  const [routeTick, setRouteTick] = useState(0);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'admin_login'>('login');
 
@@ -131,6 +152,8 @@ function MainApp() {
   useEffect(() => {
     const handleRoute = () => {
       const resolved = resolveRouteFromLocation();
+      setNavDirection('up');
+      setRouteTick((n) => n + 1);
       setCurrentView(resolved.view);
       setViewParams(resolved.params);
     };
@@ -148,6 +171,21 @@ function MainApp() {
   }, [currentView, viewParams]);
 
   const navigate = (view: string, params: any = {}) => {
+    const prevOrder = VIEW_ORDER[currentView] ?? 0;
+    const nextOrder = VIEW_ORDER[view] ?? 0;
+    const sameRoute =
+      view === currentView &&
+      String(params.id ?? '') === String(viewParams.id ?? '') &&
+      String(params.slug ?? '') === String(viewParams.slug ?? '') &&
+      String(params.tab ?? '') === String(viewParams.tab ?? '');
+
+    if (!sameRoute) {
+      if (nextOrder > prevOrder) setNavDirection('forward');
+      else if (nextOrder < prevOrder) setNavDirection('backward');
+      else setNavDirection('up');
+      setRouteTick((n) => n + 1);
+    }
+
     setCurrentView(view);
     setViewParams(params);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -184,8 +222,24 @@ function MainApp() {
     (currentView === 'dashboard' && viewParams.tab !== 'payments') ||
     currentView === 'admin';
 
+  const pageTransitionKey = `${currentView}:${viewParams.id ?? ''}:${viewParams.slug ?? ''}:${viewParams.tab ?? ''}`;
+  const pageTransitionClass =
+    navDirection === 'forward'
+      ? 'page-transition-forward'
+      : navDirection === 'backward'
+        ? 'page-transition-backward'
+        : 'page-transition-up';
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white pb-24 md:pb-0 transition-colors duration-200">
+      {routeTick > 0 && (
+        <div
+          key={`progress-${routeTick}`}
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-[2px] z-[80] bg-gradient-to-r from-orange-500 via-amber-400 to-orange-600 pointer-events-none route-progress-bar"
+        />
+      )}
+
       <Navbar
         currentView={currentView}
         onNavigate={navigate}
@@ -193,61 +247,63 @@ function MainApp() {
         skipRemoteFetch={isStaticLegalPage}
       />
 
-      <main className="flex-1">
-        {currentView === 'page' ? (
-          <PageView slug={viewParams.slug || 'about-us'} onNavigate={navigate} />
-        ) : (
-          <Suspense fallback={<ViewFallback />}>
-            {currentView === 'home' && (
-              <HomeView onNavigate={navigate} onOpenAuth={openAuth} />
-            )}
+      <main className="flex-1 overflow-x-clip">
+        <div key={pageTransitionKey} className={pageTransitionClass}>
+          {currentView === 'page' ? (
+            <PageView slug={viewParams.slug || 'about-us'} onNavigate={navigate} />
+          ) : (
+            <Suspense fallback={<ViewFallback />}>
+              {currentView === 'home' && (
+                <HomeView onNavigate={navigate} onOpenAuth={openAuth} />
+              )}
 
-            {currentView === 'tournaments' && (
-              <TournamentsView onNavigate={navigate} onOpenAuth={openAuth} />
-            )}
+              {currentView === 'tournaments' && (
+                <TournamentsView onNavigate={navigate} onOpenAuth={openAuth} />
+              )}
 
-            {currentView === 'tournament-detail' && (
-              <TournamentDetailView
-                tournamentId={viewParams.id || 1}
-                initialOpenPayment={Boolean(viewParams.openPayment)}
-                onNavigate={navigate}
-                onOpenAuth={openAuth}
-              />
-            )}
+              {currentView === 'tournament-detail' && (
+                <TournamentDetailView
+                  tournamentId={viewParams.id || 1}
+                  initialOpenPayment={Boolean(viewParams.openPayment)}
+                  onNavigate={navigate}
+                  onOpenAuth={openAuth}
+                />
+              )}
 
-            {currentView === 'live-rooms' && (
-              <LiveRoomsView onNavigate={navigate} onOpenAuth={openAuth} />
-            )}
+              {currentView === 'live-rooms' && (
+                <LiveRoomsView onNavigate={navigate} onOpenAuth={openAuth} />
+              )}
 
-            {currentView === 'leaderboard' && (
-              <LeaderboardView onNavigate={navigate} />
-            )}
+              {currentView === 'leaderboard' && (
+                <LeaderboardView onNavigate={navigate} />
+              )}
 
-            {currentView === 'about' && (
-              <AboutView onNavigate={navigate} />
-            )}
+              {currentView === 'about' && (
+                <AboutView onNavigate={navigate} />
+              )}
 
-            {currentView === 'faq' && (
-              <FaqView onNavigate={navigate} />
-            )}
+              {currentView === 'faq' && (
+                <FaqView onNavigate={navigate} />
+              )}
 
-            {currentView === 'dashboard' && (
-              <DashboardView
-                initialTab={viewParams.tab || 'overview'}
-                onNavigate={navigate}
-              />
-            )}
+              {currentView === 'dashboard' && (
+                <DashboardView
+                  initialTab={viewParams.tab || 'overview'}
+                  onNavigate={navigate}
+                />
+              )}
 
-            {currentView === 'admin' && (
-              <AdminPanelView onNavigate={navigate} onOpenAuth={openAuth} />
-            )}
-          </Suspense>
-        )}
+              {currentView === 'admin' && (
+                <AdminPanelView onNavigate={navigate} onOpenAuth={openAuth} />
+              )}
+            </Suspense>
+          )}
+        </div>
       </main>
 
       <Footer onNavigate={navigate} skipRemoteFetch={isStaticLegalPage} />
 
-      {/* Mobile Bottom Navigation: Strictly 4 Simple Options (Home, Match, Wallet, Profile) */}
+      {/* Mobile Bottom Navigation: Strictly 4 Straight Options (Home, Match, Wallet, Profile) */}
       <nav
         aria-label="Primary bottom navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
@@ -257,12 +313,17 @@ function MainApp() {
           <button
             type="button"
             onClick={() => navigate('home')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap ${
+            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-150 active:scale-95 whitespace-nowrap cursor-pointer ${
               isHomeActive
-                ? 'text-orange-600 dark:text-orange-400 font-bold'
+                ? 'text-orange-600 dark:text-orange-400 font-semibold'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
             }`}
           >
+            <span
+              className={`absolute top-0 h-0.5 w-7 rounded-full bg-orange-600 dark:bg-orange-400 transition-transform duration-200 ${
+                isHomeActive ? 'scale-x-100' : 'scale-x-0'
+              }`}
+            />
             <Home className="w-5 h-5" strokeWidth={isHomeActive ? 2.4 : 2} />
             <span className="text-[11px] leading-tight">Home</span>
           </button>
@@ -271,12 +332,17 @@ function MainApp() {
           <button
             type="button"
             onClick={() => navigate('tournaments')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap ${
+            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-150 active:scale-95 whitespace-nowrap cursor-pointer ${
               isMatchActive
-                ? 'text-orange-600 dark:text-orange-400 font-bold'
+                ? 'text-orange-600 dark:text-orange-400 font-semibold'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
             }`}
           >
+            <span
+              className={`absolute top-0 h-0.5 w-7 rounded-full bg-orange-600 dark:bg-orange-400 transition-transform duration-200 ${
+                isMatchActive ? 'scale-x-100' : 'scale-x-0'
+              }`}
+            />
             <Trophy className="w-5 h-5" strokeWidth={isMatchActive ? 2.4 : 2} />
             <span className="text-[11px] leading-tight">Match</span>
           </button>
@@ -291,12 +357,17 @@ function MainApp() {
                 openAuth('login');
               }
             }}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap ${
+            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-150 active:scale-95 whitespace-nowrap cursor-pointer ${
               isWalletActive
-                ? 'text-orange-600 dark:text-orange-400 font-bold'
+                ? 'text-orange-600 dark:text-orange-400 font-semibold'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
             }`}
           >
+            <span
+              className={`absolute top-0 h-0.5 w-7 rounded-full bg-orange-600 dark:bg-orange-400 transition-transform duration-200 ${
+                isWalletActive ? 'scale-x-100' : 'scale-x-0'
+              }`}
+            />
             <Wallet className="w-5 h-5" strokeWidth={isWalletActive ? 2.4 : 2} />
             <span className="text-[11px] leading-tight">Wallet</span>
           </button>
@@ -311,12 +382,17 @@ function MainApp() {
                 openAuth('login');
               }
             }}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap ${
+            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-150 active:scale-95 whitespace-nowrap cursor-pointer ${
               isProfileActive
-                ? 'text-orange-600 dark:text-orange-400 font-bold'
+                ? 'text-orange-600 dark:text-orange-400 font-semibold'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
             }`}
           >
+            <span
+              className={`absolute top-0 h-0.5 w-7 rounded-full bg-orange-600 dark:bg-orange-400 transition-transform duration-200 ${
+                isProfileActive ? 'scale-x-100' : 'scale-x-0'
+              }`}
+            />
             <User className="w-5 h-5" strokeWidth={isProfileActive ? 2.4 : 2} />
             <span className="text-[11px] leading-tight">{user || isLoading ? 'Profile' : 'Login'}</span>
           </button>

@@ -124,23 +124,26 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {/* Main Single-Row Top Bar */}
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1 lg:flex-initial text-left"
+            className="flex items-center gap-2 cursor-pointer select-none whitespace-nowrap shrink-0 text-left"
           >
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center shadow-sm shrink-0">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
-            <span className="font-gaming font-bold text-sm sm:text-lg tracking-wide text-slate-900 dark:text-white truncate">
+            <span className="font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               {siteName}
             </span>
           </button>
 
-          {/* Zone 2: Clean Desktop Links */}
-          <nav className="hidden lg:flex items-center gap-1 shrink-0">
+          {/* Zone 2: Clean Straight Single-Line Nav Links */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center justify-center gap-1 lg:gap-2 flex-nowrap shrink-0"
+          >
             {navLinks.map(link => {
               const isActive =
                 currentView === link.id ||
@@ -150,10 +153,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={link.id}
                   type="button"
                   onClick={() => onNavigate(link.id)}
-                  className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative px-2.5 lg:px-3.5 py-2 text-sm font-medium rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] after:content-[''] after:absolute after:left-2.5 after:right-2.5 lg:after:left-3.5 lg:after:right-3.5 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-orange-600 dark:after:bg-orange-400 after:origin-center after:transition-transform after:duration-200 ${
                     isActive
-                      ? 'bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      ? 'text-orange-600 dark:text-orange-400 font-semibold after:scale-x-100'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 after:scale-x-0 hover:after:scale-x-50'
                   }`}
                 >
                   {link.label}
@@ -163,24 +166,24 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Zone 3: Theme, Admin, Alerts, Profile, Menu Slider Trigger */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center flex-nowrap gap-1.5 sm:gap-2 shrink-0">
             {/* 1-Click Dark / Light Mode Toggle */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               title={isDark ? 'Light Mode' : 'Dark Mode'}
-              className="h-9 sm:h-10 px-2 sm:px-3 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isDark ? (
                 <>
                   <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="hidden sm:inline">Light</span>
+                  <span className="hidden lg:inline">Light</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-4 h-4 text-slate-700 shrink-0" />
-                  <span className="hidden sm:inline">Dark</span>
+                  <span className="hidden lg:inline">Dark</span>
                 </>
               )}
             </button>
@@ -198,7 +201,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Shield className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">Admin</span>
+                <span className="hidden lg:inline">Admin</span>
               </button>
             )}
 
@@ -220,7 +223,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   <Bell className="w-4 h-4 shrink-0" />
-                  <span className="hidden md:inline text-xs font-semibold">Alerts</span>
+                  <span className="hidden lg:inline text-xs font-semibold">Alerts</span>
                   {unreadCount > 0 && (
                     <span className="px-1 min-w-[16px] h-4 bg-orange-600 text-[10px] font-bold text-white rounded-full flex items-center justify-center tabular-nums">
                       {unreadCount}
@@ -304,7 +307,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onError={(e) => { (e.currentTarget as HTMLImageElement).src = DEFAULT_PLAYER_AVATAR; }}
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg object-cover border border-orange-500/40 shrink-0"
                 />
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 hidden sm:inline max-w-[90px] truncate">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 hidden lg:inline max-w-[90px] truncate">
                   {user.free_fire_ign || user.username}
                 </span>
               </button>
@@ -317,7 +320,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
-                className="h-9 sm:h-10 px-3 sm:px-4 text-xs font-gaming font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-9 sm:h-10 px-3 sm:px-4 text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-sm transition-all duration-150 active:scale-95 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <UserIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>Login</span>
@@ -456,11 +459,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Section 1: Arena Navigation */}
-            <div className="space-y-2">
-              <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="space-y-1.5">
+              <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Arena Navigation
               </div>
-              <div className="space-y-1">
+              <div className="flex flex-col space-y-1">
                 {navLinks.map(link => {
                   const Icon = link.icon;
                   const isActive =
@@ -471,17 +474,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                       key={link.id}
                       type="button"
                       onClick={() => navigateFromDrawer(link.id)}
-                      className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                      className={`w-full min-h-[42px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center justify-between transition-all duration-150 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
                         isActive
-                          ? 'bg-orange-600 text-white shadow-sm'
+                          ? 'bg-orange-600 text-white font-semibold shadow-sm'
                           : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex items-center gap-3 min-w-0">
                         <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-orange-500'}`} />
-                        <span>{link.label}</span>
+                        <span className="truncate">{link.label}</span>
                       </span>
-                      <ChevronRight className={`w-3.5 h-3.5 ${isActive ? 'text-white/90' : 'text-slate-400'}`} />
+                      <ChevronRight className={`w-4 h-4 shrink-0 ${isActive ? 'text-white/90' : 'text-slate-400'}`} />
                     </button>
                   );
                 })}
@@ -490,18 +493,18 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Section 2: Player Account */}
             {user && (
-              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Player Account
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col space-y-1">
                   {[
                     { tab: 'overview', label: 'Profile', icon: UserIcon, color: 'text-orange-500' },
                     { tab: 'payments', label: 'Wallet', icon: Wallet, color: 'text-emerald-500' },
-                    { tab: 'tournaments', label: 'Joined', icon: Trophy, color: 'text-amber-500' },
-                    { tab: 'matches', label: 'History', icon: Swords, color: 'text-red-500' },
-                    { tab: 'teams', label: 'Teams', icon: Users, color: 'text-cyan-500' },
-                    { tab: 'notifications', label: 'Alerts', icon: Bell, color: 'text-orange-500', badge: unreadCount },
+                    { tab: 'tournaments', label: 'Joined Matches', icon: Trophy, color: 'text-amber-500' },
+                    { tab: 'matches', label: 'Match History', icon: Swords, color: 'text-red-500' },
+                    { tab: 'teams', label: 'My Teams', icon: Users, color: 'text-cyan-500' },
+                    { tab: 'notifications', label: 'Notifications', icon: Bell, color: 'text-orange-500', badge: unreadCount },
                     { tab: 'support', label: 'Support', icon: HelpCircle, color: 'text-purple-500' },
                     { tab: 'settings', label: 'Settings', icon: Settings, color: 'text-slate-500' }
                   ].map(item => {
@@ -511,17 +514,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                         key={item.tab}
                         type="button"
                         onClick={() => navigateFromDrawer('dashboard', { tab: item.tab })}
-                        className="text-left px-3 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between gap-1.5 transition-colors cursor-pointer"
+                        className="w-full min-h-[42px] px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-xl flex items-center justify-between gap-2 transition-all duration-150 active:scale-[0.98] whitespace-nowrap cursor-pointer"
                       >
-                        <span className="flex items-center gap-2 min-w-0">
+                        <span className="flex items-center gap-3 min-w-0">
                           <Icon className={`w-4 h-4 shrink-0 ${item.color}`} />
                           <span className="truncate">{item.label}</span>
                         </span>
-                        {item.badge !== undefined && item.badge > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-600 text-white tabular-nums shrink-0">
-                            {item.badge}
-                          </span>
-                        )}
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {item.badge !== undefined && item.badge > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-600 text-white tabular-nums shrink-0">
+                              {item.badge}
+                            </span>
+                          )}
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        </span>
                       </button>
                     );
                   })}
@@ -530,31 +536,34 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* Section 3: Info & Policies */}
-            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Policies &amp; Founder
               </div>
-              <button
-                type="button"
-                onClick={() => navigateFromDrawer('about')}
-                className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-orange-600 dark:text-orange-400 bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/25 rounded-xl flex items-center justify-between cursor-pointer transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  <UserIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>About the Founder</span>
-                </span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="flex flex-col space-y-1">
+                <button
+                  type="button"
+                  onClick={() => navigateFromDrawer('about')}
+                  className="w-full min-h-[42px] px-3.5 py-2.5 text-sm font-medium text-orange-600 dark:text-orange-400 bg-orange-500/10 hover:bg-orange-500/15 rounded-xl flex items-center justify-between whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.98]"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <UserIcon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">About the Founder</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
+                </button>
                 {policyLinks.map(pol => (
                   <button
                     key={pol.slug}
                     type="button"
                     onClick={() => navigateFromDrawer('page', { slug: pol.slug })}
-                    className="text-left px-2.5 py-2 text-[11px] font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-xl flex items-center justify-between whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.98]"
                   >
-                    <FileText className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span className="truncate">{pol.label}</span>
+                    <span className="flex items-center gap-3 min-w-0">
+                      <FileText className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span className="truncate">{pol.label}</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                   </button>
                 ))}
               </div>
