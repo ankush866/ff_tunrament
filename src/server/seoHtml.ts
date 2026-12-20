@@ -1,4 +1,9 @@
 const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://ff-tunrament-4.onrender.com').replace(/\/+$/, '');
+const ALLOWED_SEO_HOSTS = new Set([
+  'ff-tunrament-4.onrender.com',
+  'vlexa.free.nf',
+  'www.vlexa.free.nf'
+]);
 const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 const FOUNDER_ID = `${SITE_URL}/about#founder`;
@@ -8,6 +13,16 @@ const OG_IMAGE_WIDTH = '1200';
 const OG_IMAGE_HEIGHT = '630';
 const OG_IMAGE_TYPE = 'image/jpeg';
 const OG_LOCALE = 'en_IN';
+
+function resolveSafeSiteOrigin(requestHost?: string): string {
+  if (process.env.PUBLIC_SITE_URL) return SITE_URL;
+  if (!requestHost) return SITE_URL;
+  const normalizedHost = requestHost.split(',')[0].trim().split(':')[0].toLowerCase();
+  if (ALLOWED_SEO_HOSTS.has(normalizedHost)) {
+    return `https://${normalizedHost}`;
+  }
+  return SITE_URL;
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -409,9 +424,10 @@ function replaceCanonical(html: string, canonicalUrl: string | null): string {
   );
 }
 
-export function applyServerSeoToHtml(html: string, reqPath: string): string {
+export function applyServerSeoToHtml(html: string, reqPath: string, requestHost?: string): string {
   const spec = getRouteSeoSpec(reqPath);
-  const canonicalUrl = `${SITE_URL}${spec.canonicalPath}`;
+  const effectiveOrigin = resolveSafeSiteOrigin(requestHost);
+  const canonicalUrl = `${effectiveOrigin}${spec.canonicalPath}`;
   const escapedTitle = escapeHtml(spec.title);
   const escapedDesc = escapeHtml(spec.description);
   const escapedUrl = escapeHtml(canonicalUrl);

@@ -2,6 +2,8 @@
   AddType application/xml .xml
   AddType text/plain .txt
   AddType text/html .html
+  AddType image/jpeg .jpg .jpeg
+  AddType image/png .png
   AddCharset UTF-8 .xml .txt .html
 </IfModule>
 

@@ -188,7 +188,8 @@ async function startServer() {
       try {
         const rawHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        const seoHtml = applyServerSeoToHtml(transformed, req.path);
+        const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+        const seoHtml = applyServerSeoToHtml(transformed, req.path, reqHost);
         res
           .status(200)
           .setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -285,7 +286,8 @@ async function startServer() {
         res.status(404).send('Build output not found.');
         return;
       }
-      const seoHtml = applyServerSeoToHtml(template, req.path);
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+      const seoHtml = applyServerSeoToHtml(template, req.path, reqHost);
       res
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
