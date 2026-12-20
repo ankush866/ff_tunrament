@@ -7,10 +7,15 @@ export const ORGANIZATION_ID = `${DEFAULT_SITE_URL}/#organization`;
 export const WEBSITE_ID = `${DEFAULT_SITE_URL}/#website`;
 export const FOUNDER_ID = `${DEFAULT_SITE_URL}/about#founder`;
 export const DEFAULT_LOGO_URL = `${DEFAULT_SITE_URL}/vlexa-logo.svg`;
+export const DEFAULT_OG_IMAGE_URL = `${DEFAULT_SITE_URL}/assets/aistudio/image_8cbc7d96_5150df76.jpg`;
+export const DEFAULT_OG_IMAGE_WIDTH = '1200';
+export const DEFAULT_OG_IMAGE_HEIGHT = '630';
+export const DEFAULT_OG_IMAGE_TYPE = 'image/jpeg';
+export const DEFAULT_OG_LOCALE = 'en_IN';
 
-export const DEFAULT_SEO_TITLE = 'Vlexa – Free Fire Tournament Platform';
+export const DEFAULT_SEO_TITLE = 'Vlexa – Free Fire Tournament Platform | Play & Win';
 export const DEFAULT_SEO_DESCRIPTION =
-  'Vlexa is an independently developed Free Fire Tournament Management Platform founded and developed by Ankush Sharma, featuring competitive matches, live room schedules & rankings.';
+  'Join Vlexa to participate in exciting Free Fire tournaments, compete with players, and showcase your gaming skills.';
 
 export interface TournamentSeoData {
   id: string | number;
@@ -52,15 +57,28 @@ function upsertMetaTag(
   content: string
 ): void {
   if (typeof document === 'undefined') return;
-  let el = document.head.querySelector<HTMLMetaElement>(
-    `meta[${attrName}="${attrValue}"]`
+  const matches = Array.from(
+    document.head.querySelectorAll<HTMLMetaElement>(
+      `meta[${attrName}="${attrValue}"]`
+    )
   );
+  let el = matches[0] ?? null;
+  for (let i = 1; i < matches.length; i++) {
+    matches[i].remove();
+  }
   if (!el) {
     el = document.createElement('meta');
     el.setAttribute(attrName, attrValue);
     document.head.appendChild(el);
   }
   el.setAttribute('content', content);
+}
+
+function removeMetaTag(attrName: 'name' | 'property', attrValue: string): void {
+  if (typeof document === 'undefined') return;
+  document.head
+    .querySelectorAll<HTMLMetaElement>(`meta[${attrName}="${attrValue}"]`)
+    .forEach(el => el.remove());
 }
 
 function upsertCanonical(href: string): void {
@@ -295,14 +313,22 @@ export function applyPublicPageSeo(view: string, params: Record<string, any> = {
   upsertMetaTag('name', 'robots', isPrivate ? 'noindex, nofollow' : 'index, follow');
   upsertMetaTag('property', 'og:type', view === 'about' ? 'profile' : 'website');
   upsertMetaTag('property', 'og:site_name', 'Vlexa');
+  upsertMetaTag('property', 'og:locale', DEFAULT_OG_LOCALE);
   upsertMetaTag('property', 'og:title', title);
   upsertMetaTag('property', 'og:description', description);
   upsertMetaTag('property', 'og:url', canonicalUrl);
-  upsertMetaTag('property', 'og:image', DEFAULT_LOGO_URL);
+  upsertMetaTag('property', 'og:image', DEFAULT_OG_IMAGE_URL);
+  upsertMetaTag('property', 'og:image:secure_url', DEFAULT_OG_IMAGE_URL);
+  upsertMetaTag('property', 'og:image:type', DEFAULT_OG_IMAGE_TYPE);
+  upsertMetaTag('property', 'og:image:width', DEFAULT_OG_IMAGE_WIDTH);
+  upsertMetaTag('property', 'og:image:height', DEFAULT_OG_IMAGE_HEIGHT);
+  upsertMetaTag('property', 'og:image:alt', title);
   upsertMetaTag('name', 'twitter:card', 'summary_large_image');
+  upsertMetaTag('name', 'twitter:url', canonicalUrl);
   upsertMetaTag('name', 'twitter:title', title);
   upsertMetaTag('name', 'twitter:description', description);
-  upsertMetaTag('name', 'twitter:image', DEFAULT_LOGO_URL);
+  upsertMetaTag('name', 'twitter:image', DEFAULT_OG_IMAGE_URL);
+  upsertMetaTag('name', 'twitter:image:alt', title);
 
   if (!isPrivate) {
     upsertCanonical(`${CANONICAL_SITE_URL}${path}`);
@@ -381,17 +407,34 @@ export function injectTournamentSeo(
   upsertMetaTag('name', 'description', description);
   upsertMetaTag('name', 'robots', 'index, follow');
 
+  const resolvedOgImage = imageUrl || DEFAULT_OG_IMAGE_URL;
+  const isDefaultBanner = !imageUrl;
+
   upsertMetaTag('property', 'og:type', 'website');
   upsertMetaTag('property', 'og:site_name', 'Vlexa');
+  upsertMetaTag('property', 'og:locale', DEFAULT_OG_LOCALE);
   upsertMetaTag('property', 'og:title', title);
   upsertMetaTag('property', 'og:description', description);
   upsertMetaTag('property', 'og:url', canonicalUrl);
-  upsertMetaTag('property', 'og:image', imageUrl || DEFAULT_LOGO_URL);
+  upsertMetaTag('property', 'og:image', resolvedOgImage);
+  upsertMetaTag('property', 'og:image:secure_url', resolvedOgImage);
+  upsertMetaTag('property', 'og:image:alt', title);
+  if (isDefaultBanner) {
+    upsertMetaTag('property', 'og:image:type', DEFAULT_OG_IMAGE_TYPE);
+    upsertMetaTag('property', 'og:image:width', DEFAULT_OG_IMAGE_WIDTH);
+    upsertMetaTag('property', 'og:image:height', DEFAULT_OG_IMAGE_HEIGHT);
+  } else {
+    removeMetaTag('property', 'og:image:type');
+    removeMetaTag('property', 'og:image:width');
+    removeMetaTag('property', 'og:image:height');
+  }
 
   upsertMetaTag('name', 'twitter:card', 'summary_large_image');
+  upsertMetaTag('name', 'twitter:url', canonicalUrl);
   upsertMetaTag('name', 'twitter:title', title);
   upsertMetaTag('name', 'twitter:description', description);
-  upsertMetaTag('name', 'twitter:image', imageUrl || DEFAULT_LOGO_URL);
+  upsertMetaTag('name', 'twitter:image', resolvedOgImage);
+  upsertMetaTag('name', 'twitter:image:alt', title);
 
   upsertCanonical(`${CANONICAL_SITE_URL}/tournament/${tournament.id}`);
 
@@ -422,7 +465,7 @@ export function injectTournamentSeo(
       '@type': 'VirtualLocation',
       url: canonicalUrl
     },
-    image: imageUrl ? [imageUrl] : [DEFAULT_LOGO_URL],
+    image: imageUrl ? [imageUrl] : [DEFAULT_OG_IMAGE_URL],
     organizer: {
       '@type': 'Organization',
       '@id': ORGANIZATION_ID,
@@ -452,14 +495,22 @@ export function resetDefaultSeo(): void {
   upsertMetaTag('name', 'robots', 'index, follow');
   upsertMetaTag('property', 'og:type', 'website');
   upsertMetaTag('property', 'og:site_name', 'Vlexa');
+  upsertMetaTag('property', 'og:locale', DEFAULT_OG_LOCALE);
   upsertMetaTag('property', 'og:title', DEFAULT_SEO_TITLE);
   upsertMetaTag('property', 'og:description', DEFAULT_SEO_DESCRIPTION);
   upsertMetaTag('property', 'og:url', `${origin}/`);
-  upsertMetaTag('property', 'og:image', DEFAULT_LOGO_URL);
+  upsertMetaTag('property', 'og:image', DEFAULT_OG_IMAGE_URL);
+  upsertMetaTag('property', 'og:image:secure_url', DEFAULT_OG_IMAGE_URL);
+  upsertMetaTag('property', 'og:image:type', DEFAULT_OG_IMAGE_TYPE);
+  upsertMetaTag('property', 'og:image:width', DEFAULT_OG_IMAGE_WIDTH);
+  upsertMetaTag('property', 'og:image:height', DEFAULT_OG_IMAGE_HEIGHT);
+  upsertMetaTag('property', 'og:image:alt', DEFAULT_SEO_TITLE);
   upsertMetaTag('name', 'twitter:card', 'summary_large_image');
+  upsertMetaTag('name', 'twitter:url', `${origin}/`);
   upsertMetaTag('name', 'twitter:title', DEFAULT_SEO_TITLE);
   upsertMetaTag('name', 'twitter:description', DEFAULT_SEO_DESCRIPTION);
-  upsertMetaTag('name', 'twitter:image', DEFAULT_LOGO_URL);
+  upsertMetaTag('name', 'twitter:image', DEFAULT_OG_IMAGE_URL);
+  upsertMetaTag('name', 'twitter:image:alt', DEFAULT_SEO_TITLE);
   upsertCanonical(`${CANONICAL_SITE_URL}/`);
   upsertJsonLd(TOURNAMENT_JSON_LD_SCRIPT_ID, null);
   upsertJsonLd(PAGE_JSON_LD_SCRIPT_ID, null);

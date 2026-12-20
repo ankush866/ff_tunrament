@@ -1,8 +1,13 @@
-const SITE_URL = 'https://ff-tunrament-4.onrender.com';
+const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://ff-tunrament-4.onrender.com').replace(/\/+$/, '');
 const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 const FOUNDER_ID = `${SITE_URL}/about#founder`;
-const LOGO_URL = `${SITE_URL}/vlexa-logo.svg`;
+const OG_IMAGE_PATH = '/assets/aistudio/image_8cbc7d96_5150df76.jpg';
+const OG_IMAGE_URL = `${SITE_URL}${OG_IMAGE_PATH}`;
+const OG_IMAGE_WIDTH = '1200';
+const OG_IMAGE_HEIGHT = '630';
+const OG_IMAGE_TYPE = 'image/jpeg';
+const OG_LOCALE = 'en_IN';
 
 function escapeHtml(str: string): string {
   return str
@@ -340,9 +345,9 @@ function getRouteSeoSpec(rawPath: string): RouteSeoSpec {
   }
 
   // Homepage fallback (`/`)
-  const homeTitle = 'Vlexa – Free Fire Tournament Platform';
+  const homeTitle = 'Vlexa – Free Fire Tournament Platform | Play & Win';
   const homeDescription =
-    'Vlexa is an independently developed Free Fire Tournament Management Platform founded and developed by Ankush Sharma, featuring competitive matches, live room schedules & rankings.';
+    'Join Vlexa to participate in exciting Free Fire tournaments, compete with players, and showcase your gaming skills.';
   return {
     isPrivate: false,
     canonicalPath: '/',
@@ -371,65 +376,84 @@ function getRouteSeoSpec(rawPath: string): RouteSeoSpec {
   };
 }
 
+function stripExistingMetaTag(
+  html: string,
+  attrName: 'name' | 'property',
+  attrValue: string
+): string {
+  const escaped = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(
+    `\\s*<meta\\s+[^>]*${attrName}=["']${escaped}["'][^>]*\\/?>`,
+    'gi'
+  );
+  return html.replace(pattern, '');
+}
+
+function replaceOrInsertMeta(
+  html: string,
+  attrName: 'name' | 'property',
+  attrValue: string,
+  content: string
+): string {
+  const cleaned = stripExistingMetaTag(html, attrName, attrValue);
+  const tag = `<meta ${attrName}="${attrValue}" content="${content}" />`;
+  return cleaned.replace(/<\/head>/i, `    ${tag}\n  </head>`);
+}
+
+function replaceCanonical(html: string, canonicalUrl: string | null): string {
+  const cleaned = html.replace(/\s*<link\s+[^>]*rel=["']canonical["'][^>]*\/?>/gi, '');
+  if (!canonicalUrl) return cleaned;
+  return cleaned.replace(
+    /<\/head>/i,
+    `    <link rel="canonical" href="${canonicalUrl}" />\n  </head>`
+  );
+}
+
 export function applyServerSeoToHtml(html: string, reqPath: string): string {
   const spec = getRouteSeoSpec(reqPath);
   const canonicalUrl = `${SITE_URL}${spec.canonicalPath}`;
   const escapedTitle = escapeHtml(spec.title);
   const escapedDesc = escapeHtml(spec.description);
   const escapedUrl = escapeHtml(canonicalUrl);
+  const escapedOgImage = escapeHtml(OG_IMAGE_URL);
 
   let out = html;
 
+  // Replace single <title>
   out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`);
-  out = out.replace(
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="description" content="${escapedDesc}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="robots" content="${spec.isPrivate ? 'noindex, nofollow' : 'index, follow'}" />`
-  );
 
-  if (spec.isPrivate) {
-    out = out.replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, '');
-  } else {
-    out = out.replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="canonical" href="${escapedUrl}" />`
-    );
-  }
+  // Replace core SEO & robots meta tags cleanly (zero duplicates)
+  out = replaceOrInsertMeta(out, 'name', 'description', escapedDesc);
+  out = replaceOrInsertMeta(out, 'name', 'robots', spec.isPrivate ? 'noindex, nofollow' : 'index, follow');
 
-  out = out.replace(
-    /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:type" content="${spec.ogType}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:title" content="${escapedTitle}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:description" content="${escapedDesc}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:url" content="${escapedUrl}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image" content="${LOGO_URL}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:title" content="${escapedTitle}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:description" content="${escapedDesc}" />`
-  );
+  // Canonical link (removed on private routes)
+  out = replaceCanonical(out, spec.isPrivate ? null : escapedUrl);
+
+  // Complete Open Graph metadata (WhatsApp, Telegram, Facebook, LinkedIn)
+  out = replaceOrInsertMeta(out, 'property', 'og:type', spec.ogType);
+  out = replaceOrInsertMeta(out, 'property', 'og:site_name', 'Vlexa');
+  out = replaceOrInsertMeta(out, 'property', 'og:locale', OG_LOCALE);
+  out = replaceOrInsertMeta(out, 'property', 'og:url', escapedUrl);
+  out = replaceOrInsertMeta(out, 'property', 'og:title', escapedTitle);
+  out = replaceOrInsertMeta(out, 'property', 'og:description', escapedDesc);
+  out = replaceOrInsertMeta(out, 'property', 'og:image', escapedOgImage);
+  out = replaceOrInsertMeta(out, 'property', 'og:image:secure_url', escapedOgImage);
+  out = replaceOrInsertMeta(out, 'property', 'og:image:type', OG_IMAGE_TYPE);
+  out = replaceOrInsertMeta(out, 'property', 'og:image:width', OG_IMAGE_WIDTH);
+  out = replaceOrInsertMeta(out, 'property', 'og:image:height', OG_IMAGE_HEIGHT);
+  out = replaceOrInsertMeta(out, 'property', 'og:image:alt', escapedTitle);
+
+  // Complete Twitter/X Card metadata
+  out = replaceOrInsertMeta(out, 'name', 'twitter:card', 'summary_large_image');
+  out = replaceOrInsertMeta(out, 'name', 'twitter:url', escapedUrl);
+  out = replaceOrInsertMeta(out, 'name', 'twitter:title', escapedTitle);
+  out = replaceOrInsertMeta(out, 'name', 'twitter:description', escapedDesc);
+  out = replaceOrInsertMeta(out, 'name', 'twitter:image', escapedOgImage);
+  out = replaceOrInsertMeta(out, 'name', 'twitter:image:alt', escapedTitle);
 
   if (spec.extraJsonLd) {
-    const jsonTag = `<script id="vlexa-page-jsonld" type="application/ld+json">${JSON.stringify(spec.extraJsonLd)}</script>\n  </head>`;
+    out = out.replace(/\s*<script\s+id=["']vlexa-page-jsonld["'][^>]*>[\s\S]*?<\/script>/gi, '');
+    const jsonTag = `    <script id="vlexa-page-jsonld" type="application/ld+json">${JSON.stringify(spec.extraJsonLd)}</script>\n  </head>`;
     out = out.replace(/<\/head>/i, jsonTag);
   }
 

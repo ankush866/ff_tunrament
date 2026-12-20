@@ -101,7 +101,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
               <span className="text-orange-600 dark:text-orange-400">Free Fire</span> Arena
             </h1>
 
-            <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm max-w-xl mx-auto lg:mx-0 leading-relaxed">
               Join daily Solo, Duo &amp; Squad matches. Simple UPI entry, automated room ID unlock, and fast cash rewards.
             </p>
 
