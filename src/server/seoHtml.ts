@@ -56,7 +56,7 @@ const PUBLIC_NAV_HTML = `
 
 const PUBLIC_FOOTER_HTML = `
   <footer>
-    <p>© 2026 Vlexa. All rights reserved. Founded &amp; Developed by <a href="/about">Ankush Sharma</a>.</p>
+    <p>© Vlexa | Founded &amp; Developed by <a href="/about">Ankush Sharma</a></p>
     <p>
       <a href="/about">About the Founder</a> |
       <a href="/page/tournament-rules">Tournament Rules</a> |

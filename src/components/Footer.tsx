@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api.js';
 import { normalizeSocialUrl } from '../lib/assets.js';
-import { sanitizeVlexaSeoText } from '../lib/seo.js';
 
 interface FooterProps {
   onNavigate: (view: string, params?: any) => void;
@@ -117,11 +116,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, skipRemoteFetch = fa
         )}
 
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3 text-center md:text-left">
-          <span>
-            {settings.footer_text && !/flaxy/i.test(settings.footer_text)
-              ? sanitizeVlexaSeoText(settings.footer_text)
-              : '© 2026 Vlexa. All rights reserved. Founded & Developed by Ankush Sharma.'}
-          </span>
+          <span>© Vlexa | Founded &amp; Developed by Ankush Sharma</span>
           <a
             href="/about"
             onClick={(e) => {
