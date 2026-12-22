@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api.js';
 import { normalizeSocialUrl } from '../lib/assets.js';
+import { useLanguage } from '../context/LanguageContext.js';
 
 interface FooterProps {
   onNavigate: (view: string, params?: any) => void;
@@ -8,6 +9,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate, skipRemoteFetch = false }) => {
+  const { t } = useLanguage();
   const [settings, setSettings] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem('vlexa_site_settings') || '{}');
@@ -50,7 +52,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, skipRemoteFetch = fa
         {(youtubeUrl || instagramUrl || discordUrl || telegramUrl) && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <span className="font-gaming font-bold text-slate-900 dark:text-slate-200 text-xs uppercase tracking-wider">
-              Official Community Channels
+              {t('footer.community', 'Official Community Channels')}
             </span>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +127,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, skipRemoteFetch = fa
             }}
             className="px-3 py-1.5 rounded-xl bg-orange-500/10 hover:bg-orange-600 border border-orange-500/25 text-orange-600 dark:text-orange-400 hover:text-white font-semibold transition-colors whitespace-nowrap"
           >
-            About the Founder
+            {t('footer.aboutFounder', 'About the Founder')}
           </a>
         </div>
       </div>

@@ -11,6 +11,7 @@ import { STATIC_LEGAL_SLUGS } from './lib/staticPages.js';
 import { apiRequest } from './lib/api.js';
 import { ensureFirestoreConnectionTested } from './lib/firebase.js';
 import { useDevice } from './lib/device.js';
+import { LanguageProvider, useLanguage } from './context/LanguageContext.js';
 
 const AuthModal = lazy(() =>
   import('./components/AuthModal.js').then((m) => ({ default: m.AuthModal }))
@@ -214,6 +215,7 @@ function MainApp() {
   };
 
   const device = useDevice();
+  const { t } = useLanguage();
   const isHomeActive = currentView === 'home';
   const isMatchActive =
     currentView === 'tournaments' ||
@@ -333,7 +335,7 @@ function MainApp() {
               }`}
             />
             <Home className="w-5 h-5" strokeWidth={isHomeActive ? 2.4 : 2} />
-            <span className="text-[11px] leading-tight">Home</span>
+            <span className="text-[11px] leading-tight">{t('nav.home', 'Home')}</span>
           </button>
 
           {/* 2. Match */}
@@ -352,7 +354,7 @@ function MainApp() {
               }`}
             />
             <Trophy className="w-5 h-5" strokeWidth={isMatchActive ? 2.4 : 2} />
-            <span className="text-[11px] leading-tight">Match</span>
+            <span className="text-[11px] leading-tight">{t('nav.match', 'Match')}</span>
           </button>
 
           {/* 3. Wallet */}
@@ -377,7 +379,7 @@ function MainApp() {
               }`}
             />
             <Wallet className="w-5 h-5" strokeWidth={isWalletActive ? 2.4 : 2} />
-            <span className="text-[11px] leading-tight">Wallet</span>
+            <span className="text-[11px] leading-tight">{t('nav.wallet', 'Wallet')}</span>
           </button>
 
           {/* 4. Profile */}
@@ -402,7 +404,9 @@ function MainApp() {
               }`}
             />
             <User className="w-5 h-5" strokeWidth={isProfileActive ? 2.4 : 2} />
-            <span className="text-[11px] leading-tight">{user || isLoading ? 'Profile' : 'Login'}</span>
+            <span className="text-[11px] leading-tight">
+              {user || isLoading ? t('nav.profile', 'Profile') : t('nav.login', 'Login')}
+            </span>
           </button>
         </div>
       </nav>
@@ -425,9 +429,11 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <AuthProvider>
-          <MainApp />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <MainApp />
+          </AuthProvider>
+        </LanguageProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

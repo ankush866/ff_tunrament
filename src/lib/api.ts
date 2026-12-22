@@ -1065,12 +1065,27 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
   if (path === '/cms/pages' && method === 'GET') {
     const role = await getCurrentRole();
     try {
-      const q = isStaffRole(role, ['super_admin', 'content_manager'])
+      const isCmsStaff = isStaffRole(role, ['super_admin', 'content_manager']);
+      const q = isCmsStaff
         ? collection(db, 'website_pages')
         : query(collection(db, 'website_pages'), where('is_published', '==', 1));
       const snap = await getDocs(q);
-      const rawPages = snap.empty && !isStaffRole(role) ? DEFAULT_PAGES : snap.docs.map(serializeDoc);
-      const pages = (isStaffRole(role) ? rawPages : rawPages.map(sanitizePublicPageOutput)).sort(
+      const dbPages = snap.docs.map(serializeDoc);
+      // Merge saved Firestore pages first so admin-edited policies ALWAYS win
+      // and never disappear; fill only missing default slugs as fallback.
+      const bySlug = new Map<string, any>();
+      for (const p of dbPages) {
+        const key = String(p.slug || p.id || '').trim().toLowerCase();
+        if (key) bySlug.set(key, p);
+      }
+      for (const defPage of DEFAULT_PAGES) {
+        const key = String(defPage.slug).trim().toLowerCase();
+        if (!bySlug.has(key)) {
+          bySlug.set(key, defPage);
+        }
+      }
+      const rawPages = Array.from(bySlug.values());
+      const pages = (isCmsStaff ? rawPages : rawPages.map(sanitizePublicPageOutput)).sort(
         (a, b) => String(a.title).localeCompare(String(b.title))
       );
       return { pages } as T;
@@ -1081,14 +1096,26 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
   const pageSlugMatch = path.match(/^\/cms\/pages\/([^/]+)$/);
   if (pageSlugMatch && method === 'GET') {
-    const slug = decodeURIComponent(pageSlugMatch[1]);
+    const slug = decodeURIComponent(pageSlugMatch[1]).trim().toLowerCase();
+    const role = await getCurrentRole();
+    const isCmsStaff = isStaffRole(role, ['super_admin', 'content_manager']);
     try {
-      const snap = await getDocs(query(collection(db, 'website_pages'), where('slug', '==', slug), where('is_published', '==', 1)));
+      const q = isCmsStaff
+        ? query(collection(db, 'website_pages'), where('slug', '==', slug))
+        : query(collection(db, 'website_pages'), where('slug', '==', slug), where('is_published', '==', 1));
+      const snap = await getDocs(q);
       if (!snap.empty) {
-        return { page: sanitizePublicPageOutput(serializeDoc(snap.docs[0])) } as T;
+        const serialized = serializeDoc(snap.docs[0]);
+        const resultPage = isCmsStaff ? serialized : sanitizePublicPageOutput(serialized);
+        try {
+          localStorage.setItem(`vlexa_cms_page_${slug}`, JSON.stringify(resultPage));
+        } catch {}
+        return { page: resultPage } as T;
       }
       const fallback = DEFAULT_PAGES.find((p) => p.slug === slug);
-      if (fallback) return { page: sanitizePublicPageOutput(fallback) } as T;
+      if (fallback) {
+        return { page: isCmsStaff ? fallback : sanitizePublicPageOutput(fallback) } as T;
+      }
       throw new Error('Page not found.');
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, 'website_pages');
@@ -2277,7 +2304,12 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
     try {
       const title = sanitizeStr(body.title || 'New Page', 200);
       const slug = slugify(body.slug || title);
-      await setDoc(doc(db, 'website_pages', id), {
+      // Prevent accidentally duplicating/shadowing an existing policy slug
+      const existingSnap = await getDocs(query(collection(db, 'website_pages'), where('slug', '==', slug)));
+      if (!existingSnap.empty) {
+        throw new Error(`A page with slug "${slug}" already exists. Please edit the existing page instead.`);
+      }
+      const pagePayload = {
         id,
         title,
         slug,
@@ -2292,7 +2324,15 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
         version: 1,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
-      });
+      };
+      await setDoc(doc(db, 'website_pages', id), pagePayload);
+      try {
+        localStorage.setItem(
+          `vlexa_cms_page_${slug}`,
+          JSON.stringify({ ...pagePayload, createdAt: new Date().toISOString(), updated_at: new Date().toISOString() })
+        );
+        window.dispatchEvent(new Event('vlexa_pages_updated'));
+      } catch {}
       return { success: true, id } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `website_pages/${id}`);
@@ -2321,14 +2361,37 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
       const snap = await getDocs(query(collection(db, 'website_pages', pid, 'versions'), where('version_num', '==', verNum)));
       if (snap.empty) throw new Error('Version not found.');
       const ver = snap.docs[0].data();
-      await updateDoc(doc(db, 'website_pages', pid), {
+      const pageRef = doc(db, 'website_pages', pid);
+      const curSnap = await getDoc(pageRef);
+      const nextVer = (curSnap.exists() ? Number(curSnap.data().version || 1) : verNum) + 1;
+      await updateDoc(pageRef, {
         title: ver.title,
         content: ver.content,
         meta_title: ver.meta_title || ver.title,
         meta_description: ver.meta_description || '',
-        version: verNum + 1,
+        version: nextVer,
         updatedAt: serverTimestamp()
       });
+      try {
+        const slug = String(ver.slug || curSnap.data()?.slug || '').trim().toLowerCase();
+        if (slug) {
+          localStorage.setItem(
+            `vlexa_cms_page_${slug}`,
+            JSON.stringify({
+              ...(curSnap.data() || {}),
+              id: pid,
+              slug,
+              title: ver.title,
+              content: ver.content,
+              meta_title: ver.meta_title || ver.title,
+              meta_description: ver.meta_description || '',
+              version: nextVer,
+              updated_at: new Date().toISOString()
+            })
+          );
+        }
+        window.dispatchEvent(new Event('vlexa_pages_updated'));
+      } catch {}
       return { success: true } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `website_pages/${pid}`);
@@ -2342,11 +2405,38 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
     try {
       const pageRef = doc(db, 'website_pages', pid);
       const curSnap = await getDoc(pageRef);
-      const nextVer = (curSnap.exists() ? Number(curSnap.data().version || 1) : 1) + 1;
-      const verId = genId('ver');
-      const batch = writeBatch(db);
-      if (curSnap.exists()) {
+      const title = sanitizeStr(body.title || '', 200);
+      const slug = slugify(body.slug || body.title || pid);
+      const content = sanitizeStr(body.content || '', 100000);
+      const meta_title = sanitizeStr(body.meta_title || body.title || '', 200);
+      const meta_description = sanitizeStr(body.meta_description || '', 500);
+      const is_published = Number(body.is_published ?? 1);
+      const isSystemDefault = DEFAULT_PAGES.some((p) => p.slug === slug || p.id === pid) ? 1 : 0;
+
+      if (!curSnap.exists()) {
+        // First time editing a default policy page before seeding: create safely
+        // without failing or overwriting any other pages.
+        await setDoc(pageRef, {
+          id: pid,
+          title,
+          slug,
+          content,
+          meta_title,
+          meta_description,
+          og_title: meta_title,
+          og_description: meta_description,
+          og_image: sanitizeStr(body.og_image || '', 350000),
+          is_published,
+          is_system: isSystemDefault,
+          version: 1,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } else {
         const cur = curSnap.data();
+        const nextVer = Number(cur.version || 1) + 1;
+        const verId = genId('ver');
+        const batch = writeBatch(db);
         batch.set(doc(db, 'website_pages', pid, 'versions', verId), {
           id: verId,
           page_id: pid,
@@ -2360,18 +2450,39 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
+        batch.update(pageRef, {
+          title,
+          slug,
+          content,
+          meta_title,
+          meta_description,
+          is_published,
+          is_system: Number(cur.is_system ?? isSystemDefault),
+          version: nextVer,
+          updatedAt: serverTimestamp()
+        });
+        await batch.commit();
       }
-      batch.update(pageRef, {
-        title: sanitizeStr(body.title || '', 200),
-        slug: slugify(body.slug || body.title || pid),
-        content: sanitizeStr(body.content || '', 100000),
-        meta_title: sanitizeStr(body.meta_title || body.title || '', 200),
-        meta_description: sanitizeStr(body.meta_description || '', 500),
-        is_published: Number(body.is_published ?? 1),
-        version: nextVer,
-        updatedAt: serverTimestamp()
-      });
-      await batch.commit();
+
+      try {
+        localStorage.setItem(
+          `vlexa_cms_page_${slug}`,
+          JSON.stringify({
+            id: pid,
+            title,
+            slug,
+            content,
+            meta_title,
+            meta_description,
+            is_published,
+            is_system: curSnap.exists() ? Number(curSnap.data().is_system ?? isSystemDefault) : isSystemDefault,
+            version: curSnap.exists() ? Number(curSnap.data().version || 1) + 1 : 1,
+            updated_at: new Date().toISOString()
+          })
+        );
+        window.dispatchEvent(new Event('vlexa_pages_updated'));
+      } catch {}
+
       return { success: true } as T;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `website_pages/${pid}`);

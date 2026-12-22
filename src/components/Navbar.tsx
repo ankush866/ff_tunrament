@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Trophy,
   Flame,
@@ -19,10 +19,13 @@ import {
   Home,
   Radio,
   BarChart3,
-  ChevronRight
+  ChevronRight,
+  Globe,
+  Check
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
 import { useTheme } from '../context/ThemeContext.js';
+import { useLanguage, LANGUAGE_OPTIONS, AppLanguage } from '../context/LanguageContext.js';
 import { apiRequest, formatISTDateTime } from '../lib/api.js';
 import { DEFAULT_PLAYER_AVATAR, getSafeImageUrl } from '../lib/assets.js';
 import { useDevice } from '../lib/device.js';
@@ -42,10 +45,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user, isLoading, logout, notifications, unreadCount, markNotificationRead, markAllNotificationsRead } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
   const device = useDevice();
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showLangMenu, setShowLangMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const langMenuContainerRef = useRef<HTMLDivElement | null>(null);
   const [siteName, setSiteName] = useState(() => {
     try {
       const cached = JSON.parse(localStorage.getItem('vlexa_site_settings') || '{}');
@@ -88,26 +94,51 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [showMobileMenu]);
 
+  useEffect(() => {
+    if (!showLangMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowLangMenu(false);
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (langMenuContainerRef.current && !langMenuContainerRef.current.contains(e.target as Node)) {
+        setShowLangMenu(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showLangMenu]);
+
+  const activeLangOption = LANGUAGE_OPTIONS.find(o => o.code === language) || LANGUAGE_OPTIONS[0];
   const isStaff = user && ['super_admin', 'tournament_manager', 'payment_manager', 'content_manager', 'support_manager'].includes(user.role);
 
   const navLinks = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'tournaments', label: 'Match', icon: Trophy },
-    { id: 'live-rooms', label: 'Live Room', icon: Radio },
-    { id: 'leaderboard', label: 'Rankings', icon: BarChart3 },
-    { id: 'faq', label: 'FAQ', icon: HelpCircle },
-    { id: 'about', label: 'About', icon: UserIcon }
+    { id: 'home', label: t('nav.home'), icon: Home },
+    { id: 'tournaments', label: t('nav.match'), icon: Trophy },
+    { id: 'live-rooms', label: t('nav.liveRoom'), icon: Radio },
+    { id: 'leaderboard', label: t('nav.rankings'), icon: BarChart3 },
+    { id: 'faq', label: t('nav.faq'), icon: HelpCircle },
+    { id: 'about', label: t('nav.about'), icon: UserIcon }
   ];
 
   const policyLinks = [
-    { slug: 'privacy-policy', label: 'Privacy Policy' },
-    { slug: 'terms-and-conditions', label: 'Terms & Conditions' },
-    { slug: 'refund-policy', label: 'Refund Policy' },
-    { slug: 'tournament-rules', label: 'Tournament Rules' }
+    { slug: 'privacy-policy', label: t('drawer.privacyPolicy') },
+    { slug: 'terms-and-conditions', label: t('drawer.termsConditions') },
+    { slug: 'refund-policy', label: t('drawer.refundPolicy') },
+    { slug: 'tournament-rules', label: t('drawer.tournamentRules') }
   ];
+
+  const handleSelectLanguage = (lang: AppLanguage) => {
+    setLanguage(lang);
+    setShowLangMenu(false);
+  };
 
   const navigateFromDrawer = (view: string, params?: any) => {
     setShowMobileMenu(false);
+    setShowLangMenu(false);
     onNavigate(view, params);
   };
 
@@ -131,7 +162,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {/* Main Top Row */}
-        <div className="relative max-w-7xl mx-auto px-2.5 sm:px-4 lg:px-6 xl:px-8 h-12 sm:h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4">
+        <div
+          ref={langMenuContainerRef}
+          className="relative max-w-7xl mx-auto px-2.5 sm:px-4 lg:px-6 xl:px-8 h-12 sm:h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4"
+        >
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
@@ -187,23 +221,48 @@ export const Navbar: React.FC<NavbarProps> = ({
               {isDark ? (
                 <>
                   <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="hidden xl:inline">Light</span>
+                  <span className="hidden xl:inline">{t('nav.light')}</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-4 h-4 text-slate-700 shrink-0" />
-                  <span className="hidden xl:inline">Dark</span>
+                  <span className="hidden xl:inline">{t('nav.dark')}</span>
                 </>
               )}
+            </button>
+
+            {/* 1-Click Language Switcher */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowLangMenu(!showLangMenu);
+                setShowNotifications(false);
+                setShowMobileMenu(false);
+              }}
+              aria-label={t('nav.language')}
+              aria-expanded={showLangMenu}
+              aria-haspopup="menu"
+              title={t('nav.language')}
+              className={`h-8.5 w-8.5 sm:h-9 sm:w-auto sm:px-2 lg:h-10 lg:px-2.5 rounded-xl border flex items-center justify-center gap-1 text-xs font-semibold transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer ${
+                showLangMenu
+                  ? 'bg-orange-600 text-white border-orange-600'
+                  : 'bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Globe className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline text-[11px] font-bold">{activeLangOption.shortLabel}</span>
             </button>
 
             {/* Admin Panel Direct Button (if staff) */}
             {isStaff && (
               <button
                 type="button"
-                onClick={() => onNavigate('admin')}
-                aria-label="Admin Panel"
-                title="Admin Panel"
+                onClick={() => {
+                  setShowLangMenu(false);
+                  onNavigate('admin');
+                }}
+                aria-label={t('drawer.adminPanel')}
+                title={t('drawer.adminPanel')}
                 className={`h-8.5 w-8.5 sm:h-9 sm:w-auto sm:px-2.5 lg:h-10 lg:px-3 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   currentView === 'admin'
                     ? 'bg-amber-500 text-slate-950 shadow-sm'
@@ -211,7 +270,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Shield className="w-4 h-4 shrink-0" />
-                <span className="hidden xl:inline">Admin</span>
+                <span className="hidden xl:inline">{t('nav.admin')}</span>
               </button>
             )}
 
@@ -221,11 +280,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => {
                   setShowNotifications(!showNotifications);
+                  setShowLangMenu(false);
                   setShowMobileMenu(false);
                 }}
-                aria-label="Notifications"
+                aria-label={t('nav.notifications')}
                 aria-expanded={showNotifications}
-                title="Notifications"
+                title={t('nav.notifications')}
                 className={`h-8.5 w-8.5 sm:h-9 sm:w-auto sm:px-2.5 lg:h-10 lg:px-3 rounded-xl border flex items-center justify-center gap-1.5 relative transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   unreadCount > 0
                     ? 'bg-orange-500/15 border-orange-500/40 text-orange-600 dark:text-orange-400'
@@ -233,7 +293,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Bell className="w-4 h-4 shrink-0" />
-                <span className="hidden xl:inline text-xs font-semibold">Alerts</span>
+                <span className="hidden xl:inline text-xs font-semibold">{t('nav.alerts')}</span>
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 sm:static px-1 min-w-[16px] h-4 bg-orange-600 text-[10px] font-bold text-white rounded-full flex items-center justify-center tabular-nums">
                     {unreadCount}
@@ -248,11 +308,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => {
                   setShowNotifications(false);
+                  setShowLangMenu(false);
                   setShowMobileMenu(false);
                   onNavigate('dashboard', { tab: 'overview' });
                 }}
-                aria-label="Open Profile"
-                title="Open Profile"
+                aria-label={t('nav.openProfile')}
+                title={t('nav.openProfile')}
                 className="h-8.5 sm:h-9 lg:h-10 flex items-center gap-1.5 px-1 sm:px-1.5 lg:px-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition-colors cursor-pointer shrink-0"
               >
                 <img
@@ -274,11 +335,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => onOpenAuth('login')}
-                className="h-8.5 sm:h-9 lg:h-10 px-2.5 sm:px-3 lg:px-4 text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-sm transition-all duration-150 active:scale-95 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => {
+                  setShowLangMenu(false);
+                  onOpenAuth('login');
+                }}
+                className="h-8.5 sm:h-9 lg:h-10 px-2 sm:px-3 lg:px-4 text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-sm transition-all duration-150 active:scale-95 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <UserIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>Login</span>
+                <span>{t('nav.login')}</span>
               </button>
             )}
 
@@ -288,10 +352,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => {
                 setShowMobileMenu(!showMobileMenu);
                 setShowNotifications(false);
+                setShowLangMenu(false);
               }}
               aria-expanded={showMobileMenu}
-              aria-label="Open Menu Drawer"
-              title="Menu"
+              aria-label={t('drawer.arenaMenu')}
+              title={t('nav.menu')}
               className={`h-8.5 sm:h-9 lg:h-10 px-2 sm:px-2.5 rounded-xl border flex items-center justify-center gap-1.5 shrink-0 transition-colors whitespace-nowrap cursor-pointer ${
                 showMobileMenu
                   ? 'bg-orange-600 text-white border-orange-600'
@@ -299,9 +364,48 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               {showMobileMenu ? <X className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />}
-              <span className="hidden xl:inline text-xs font-semibold">Menu</span>
+              <span className="hidden xl:inline text-xs font-semibold">{t('nav.menu')}</span>
             </button>
           </div>
+
+          {/* Language Switcher Dropdown anchored to header container */}
+          {showLangMenu && (
+            <div
+              role="menu"
+              aria-label={t('nav.language')}
+              className="absolute right-2.5 top-full mt-2 lg:right-6 xl:right-8 w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-1.5 z-50"
+            >
+              <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 mb-1">
+                <Globe className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                <span>{t('nav.language')}</span>
+              </div>
+              {LANGUAGE_OPTIONS.map(option => {
+                const isSelected = language === option.code;
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    onClick={() => handleSelectLanguage(option.code)}
+                    className={`w-full px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        {option.shortLabel}
+                      </span>
+                      <span>{option.nativeLabel}</span>
+                    </span>
+                    {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Notifications Dropdown anchored to header container so it never clips off-screen */}
           {user && showNotifications && (
@@ -309,7 +413,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
                 <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <Bell className="w-4 h-4 text-orange-500" />
-                  Notifications
+                  {t('nav.notifications')}
                 </span>
                 <div className="flex items-center gap-2">
                   {unreadCount > 0 && (
@@ -318,7 +422,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onClick={markAllNotificationsRead}
                       className="text-xs text-orange-600 dark:text-orange-400 font-semibold hover:underline cursor-pointer"
                     >
-                      Mark all read
+                      {t('nav.markAllRead')}
                     </button>
                   )}
                   <button
@@ -334,7 +438,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="max-h-[60dvh] overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] divide-y divide-slate-100 dark:divide-slate-800/70 mt-2 space-y-1">
                 {notifications.length === 0 ? (
                   <div className="text-center py-6 text-xs text-slate-500">
-                    No notifications yet.
+                    {t('nav.noNotifications')}
                   </div>
                 ) : (
                   notifications.map(item => (
@@ -377,6 +481,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => {
                       setShowNotifications(false);
+                      setShowLangMenu(false);
                       onNavigate(link.id);
                     }}
                     className={`relative min-h-[38px] sm:min-h-[42px] px-2 sm:px-3 text-[11px] sm:text-[13px] font-medium flex items-center justify-center whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] transition-colors after:content-[''] after:absolute after:left-1.5 after:right-1.5 sm:after:left-2.5 sm:after:right-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-orange-600 dark:after:bg-orange-400 after:origin-center after:transition-transform after:duration-200 ${
@@ -427,7 +532,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {siteName}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Arena Menu
+                  {t('drawer.arenaMenu')}
                 </div>
               </div>
             </div>
@@ -463,7 +568,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       {user.free_fire_ign || user.full_name || user.username}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      @{user.username} · Open Profile
+                      @{user.username} · {t('nav.openProfile')}
                     </div>
                   </div>
                 </div>
@@ -472,7 +577,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Join tournaments &amp; track your slots
+                  {t('drawer.joinPrompt')}
                 </div>
                 <button
                   type="button"
@@ -483,30 +588,60 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="w-full py-2.5 px-4 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                 >
                   <UserIcon className="w-3.5 h-3.5" />
-                  <span>Login / Register</span>
+                  <span>{t('drawer.loginRegister')}</span>
                 </button>
               </div>
             )}
 
             {/* Theme Quick Switch */}
-            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                {isDark ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-orange-500" />}
-                <span>Appearance: {isDark ? 'Dark Mode' : 'Light Mode'}</span>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {isDark ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-orange-500" />}
+                  <span>{t('drawer.appearance')}: {isDark ? t('drawer.darkMode') : t('drawer.lightMode')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                >
+                  {t('drawer.switch')}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              >
-                Switch
-              </button>
+
+              {/* Language Quick Switch */}
+              <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <Globe className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span>{t('nav.language')}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {LANGUAGE_OPTIONS.map(option => {
+                    const isSelected = language === option.code;
+                    return (
+                      <button
+                        key={option.code}
+                        type="button"
+                        onClick={() => handleSelectLanguage(option.code)}
+                        aria-pressed={isSelected}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-orange-400'
+                        }`}
+                      >
+                        {option.nativeLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Section 1: Arena Navigation */}
             <div className="space-y-1.5">
               <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Arena Navigation
+                {t('drawer.arenaNav')}
               </div>
               <div className="flex flex-col space-y-1">
                 {navLinks.map(link => {
@@ -540,18 +675,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             {user && (
               <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Player Account
+                  {t('drawer.playerAccount')}
                 </div>
                 <div className="flex flex-col space-y-1">
                   {[
-                    { tab: 'overview', label: 'Profile', icon: UserIcon, color: 'text-orange-500' },
-                    { tab: 'payments', label: 'Wallet', icon: Wallet, color: 'text-emerald-500' },
-                    { tab: 'tournaments', label: 'Joined Matches', icon: Trophy, color: 'text-amber-500' },
-                    { tab: 'matches', label: 'Match History', icon: Swords, color: 'text-red-500' },
-                    { tab: 'teams', label: 'My Teams', icon: Users, color: 'text-cyan-500' },
-                    { tab: 'notifications', label: 'Notifications', icon: Bell, color: 'text-orange-500', badge: unreadCount },
-                    { tab: 'support', label: 'Support', icon: HelpCircle, color: 'text-purple-500' },
-                    { tab: 'settings', label: 'Settings', icon: Settings, color: 'text-slate-500' }
+                    { tab: 'overview', label: t('nav.profile'), icon: UserIcon, color: 'text-orange-500' },
+                    { tab: 'payments', label: t('nav.wallet'), icon: Wallet, color: 'text-emerald-500' },
+                    { tab: 'tournaments', label: t('drawer.joinedMatches'), icon: Trophy, color: 'text-amber-500' },
+                    { tab: 'matches', label: t('drawer.matchHistory'), icon: Swords, color: 'text-red-500' },
+                    { tab: 'teams', label: t('drawer.myTeams'), icon: Users, color: 'text-cyan-500' },
+                    { tab: 'notifications', label: t('nav.notifications'), icon: Bell, color: 'text-orange-500', badge: unreadCount },
+                    { tab: 'support', label: t('drawer.support'), icon: HelpCircle, color: 'text-purple-500' },
+                    { tab: 'settings', label: t('drawer.settings'), icon: Settings, color: 'text-slate-500' }
                   ].map(item => {
                     const Icon = item.icon;
                     return (
@@ -583,7 +718,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Section 3: Info & Policies */}
             <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
               <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Policies &amp; Founder
+                {t('drawer.policiesFounder')}
               </div>
               <div className="flex flex-col space-y-1">
                 <button
@@ -593,7 +728,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <UserIcon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">About the Founder</span>
+                    <span className="truncate">{t('drawer.aboutFounder')}</span>
                   </span>
                   <ChevronRight className="w-4 h-4 shrink-0" />
                 </button>
@@ -625,7 +760,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <Shield className="w-4 h-4 shrink-0" />
-                  <span>Admin Panel</span>
+                  <span>{t('drawer.adminPanel')}</span>
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
               </button>
@@ -637,7 +772,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <Shield className="w-3.5 h-3.5 shrink-0" />
-                  <span>Admin Login</span>
+                  <span>{t('drawer.adminLogin')}</span>
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
               </button>
@@ -650,7 +785,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="w-full py-2.5 px-4 text-xs font-bold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-600 hover:text-white border border-red-500/25 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Logout</span>
+                <span>{t('nav.logout')}</span>
               </button>
             )}
           </div>

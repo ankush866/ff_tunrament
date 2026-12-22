@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Trophy, Search, MapPin, Clock, ArrowRight } from 'lucide-react';
 import { apiRequest, formatINR, formatISTDateTime, getCachedTournaments } from '../lib/api.js';
 import { DEFAULT_MATCH_BANNER, getSafeImageUrl } from '../lib/assets.js';
+import { useLanguage } from '../context/LanguageContext.js';
 
 interface TournamentsViewProps {
   onNavigate: (view: string, params?: any) => void;
@@ -9,6 +10,7 @@ interface TournamentsViewProps {
 }
 
 export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) => {
+  const { t } = useLanguage();
   const [selectedMode, setSelectedMode] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('Registration Open');
   const [tournaments, setTournaments] = useState<any[]>(() =>
@@ -56,10 +58,10 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
         <div>
           <h1 className="font-gaming font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white flex items-center gap-2">
             <Trophy className="w-6 h-6 text-orange-500 shrink-0" />
-            <span>Matches &amp; Tournaments</span>
+            <span>{t('matches.title', 'Matches & Tournaments')}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Select a match to reserve your slot and view room details.
+            {t('matches.subtitle', 'Select a match to reserve your slot and view room details.')}
           </p>
         </div>
 
@@ -70,13 +72,13 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
             className="min-h-[40px] px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-500 text-slate-800 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Clock className="w-4 h-4 text-orange-500 shrink-0" />
-            <span>Live Rooms</span>
+            <span>{t('matches.liveRooms', 'Live Rooms')}</span>
           </button>
           <div className="relative flex-1 sm:w-56">
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search match..."
+              placeholder={t('matches.searchPlaceholder', 'Search match...')}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-orange-500"
@@ -99,7 +101,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {mode === 'all' ? 'All Modes' : mode}
+              {mode === 'all' ? t('matches.allModes', 'All Modes') : mode}
             </button>
           ))}
         </div>
@@ -109,27 +111,27 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
           onChange={e => setSelectedStatus(e.target.value)}
           className="min-h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-orange-500"
         >
-          <option value="Registration Open">Open Matches</option>
-          <option value="Upcoming">Upcoming</option>
-          <option value="Live">Live Now</option>
-          <option value="Completed">Completed</option>
-          <option value="all">All Status</option>
+          <option value="Registration Open">{t('matches.openMatches', 'Open Matches')}</option>
+          <option value="Upcoming">{t('matches.upcoming', 'Upcoming')}</option>
+          <option value="Live">{t('matches.liveNow', 'Live Now')}</option>
+          <option value="Completed">{t('matches.completed', 'Completed')}</option>
+          <option value="all">{t('matches.allStatus', 'All Status')}</option>
         </select>
       </div>
 
       {/* Matches Grid */}
       {loading ? (
-        <div className="py-16 text-center text-slate-500 text-sm">Loading matches...</div>
+        <div className="py-16 text-center text-slate-500 text-sm">{t('matches.loading', 'Loading matches...')}</div>
       ) : filteredTournaments.length === 0 ? (
         <div className="py-14 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
           <Trophy className="w-10 h-10 text-slate-400 mx-auto" />
-          <div className="font-gaming font-bold text-base text-slate-900 dark:text-white">No Matches Found</div>
+          <div className="font-gaming font-bold text-base text-slate-900 dark:text-white">{t('matches.empty', 'No Matches Found')}</div>
           <button
             type="button"
             onClick={() => { setSelectedMode('all'); setSelectedStatus('Registration Open'); setSearchQuery(''); }}
-            className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-white rounded-xl"
+            className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-white rounded-xl cursor-pointer"
           >
-            Reset Filters
+            {t('matches.resetFilters', 'Reset Filters')}
           </button>
         </div>
       ) : (
@@ -190,7 +192,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
 
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                        <span>Slots Reserved</span>
+                        <span>{t('matches.slotsReserved', 'Slots Reserved')}</span>
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                           {filledSlots}/{tournament.total_slots} ({fillPercentage}%)
                         </span>
@@ -207,9 +209,9 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
 
                 <div className="p-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[11px] text-slate-500">Entry Fee</div>
+                    <div className="text-[11px] text-slate-500">{t('home.entryFee', 'Entry Fee')}</div>
                     <div className="font-gaming font-bold text-orange-600 dark:text-orange-400 text-base tabular-nums">
-                      {tournament.entry_fee === 0 ? 'FREE' : formatINR(tournament.entry_fee)}
+                      {tournament.entry_fee === 0 ? t('home.free', 'FREE') : formatINR(tournament.entry_fee)}
                     </div>
                   </div>
                   <button
@@ -217,7 +219,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({ onNavigate }) 
                     onClick={() => onNavigate('tournament-detail', { id: tournament.id })}
                     className="min-h-[40px] px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <span>Join Match</span>
+                    <span>{t('home.joinMatch', 'Join Match')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

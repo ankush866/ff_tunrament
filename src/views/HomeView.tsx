@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, formatINR, formatISTDateTime, getTimeRemaining, getCachedTournaments } from '../lib/api.js';
 import { DEFAULT_MATCH_BANNER, getSafeImageUrl } from '../lib/assets.js';
+import { useLanguage } from '../context/LanguageContext.js';
 
 interface HomeViewProps {
   onNavigate: (view: string, params?: any) => void;
@@ -18,6 +19,7 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) => {
+  const { t } = useLanguage();
   const [tournaments, setTournaments] = useState<any[]>(() => getCachedTournaments('all', 'all'));
   const [liveStats, setLiveStats] = useState<{
     registeredWarriors: number;
@@ -92,17 +94,18 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
           <div className="lg:col-span-7 flex flex-col justify-center space-y-5 text-center lg:text-left">
             <div className="text-xs font-semibold text-orange-600 dark:text-orange-400 tracking-wide">
               {liveStats.activePrizePool > 0
-                ? `Active Prize Pool: ${formatINR(liveStats.activePrizePool)} · Mobile Esports Arena`
-                : 'Official Free Fire Esports Tournaments'}
+                ? `${formatINR(liveStats.activePrizePool)} · ${t('home.badgePool', 'Mobile Esports Arena')}`
+                : t('home.badgeDefault', 'Official Free Fire Esports Tournaments')}
             </div>
 
             <h1 className="font-gaming font-bold text-3xl sm:text-5xl lg:text-6xl tracking-tight text-slate-900 dark:text-white leading-[1.08] text-balance">
-              Compete &amp; Win in{' '}
-              <span className="text-orange-600 dark:text-orange-400">Free Fire</span> Arena
+              {t('home.heroTitleStart', 'Compete & Win in')}{' '}
+              <span className="text-orange-600 dark:text-orange-400">{t('home.heroTitleHighlight', 'Free Fire')}</span>{' '}
+              {t('home.heroTitleEnd', 'Arena')}
             </h1>
 
             <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Join daily Solo, Duo &amp; Squad matches. Simple UPI entry, automated room ID unlock, and fast cash rewards.
+              {t('home.heroDesc', 'Join daily Solo, Duo & Squad matches. Simple UPI entry, automated room ID unlock, and fast cash rewards.')}
             </p>
 
             {/* Primary Actions */}
@@ -112,7 +115,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
                 onClick={() => onNavigate('tournaments')}
                 className="w-full sm:w-auto min-h-[44px] px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
-                <span>Join Live Matches</span>
+                <span>{t('home.joinLiveMatches', 'Join Live Matches')}</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
               <button
@@ -121,7 +124,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
                 className="w-full sm:w-auto min-h-[44px] px-5 py-3 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 font-gaming font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <Clock className="w-4 h-4 text-orange-500 shrink-0" />
-                <span>Live Room ID</span>
+                <span>{t('home.liveRoomId', 'Live Room ID')}</span>
               </button>
             </div>
           </div>
@@ -131,7 +134,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
             <div className="h-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
                 <span className="font-gaming font-bold text-sm text-slate-900 dark:text-slate-100">
-                  Next Match Countdown
+                  {t('home.nextCountdown', 'Next Match Countdown')}
                 </span>
                 <span className="text-xs font-mono text-orange-600 dark:text-orange-400 font-semibold">
                   IST
@@ -155,37 +158,37 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
                       <div className="font-mono font-bold text-2xl text-orange-600 dark:text-orange-400 tabular-nums">
                         {String(countdown.hours).padStart(2, '0')}
                       </div>
-                      <div className="text-[11px] text-slate-500">Hours</div>
+                      <div className="text-[11px] text-slate-500">{t('home.hours', 'Hours')}</div>
                     </div>
                     <div className="p-2.5 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                       <div className="font-mono font-bold text-2xl text-orange-600 dark:text-orange-400 tabular-nums">
                         {String(countdown.minutes).padStart(2, '0')}
                       </div>
-                      <div className="text-[11px] text-slate-500">Mins</div>
+                      <div className="text-[11px] text-slate-500">{t('home.mins', 'Mins')}</div>
                     </div>
                     <div className="p-2.5 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                       <div className="font-mono font-bold text-2xl text-red-600 dark:text-red-400 tabular-nums">
                         {String(countdown.seconds).padStart(2, '0')}
                       </div>
-                      <div className="text-[11px] text-slate-500">Secs</div>
+                      <div className="text-[11px] text-slate-500">{t('home.secs', 'Secs')}</div>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between text-xs pt-1">
                     <div>
-                      <span className="text-slate-500">Prize: </span>
+                      <span className="text-slate-500">{t('home.prize', 'Prize')}: </span>
                       <strong className="text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
                         {formatINR(tournaments[0].prize_pool)}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-500">Entry: </span>
+                      <span className="text-slate-500">{t('home.entry', 'Entry')}: </span>
                       <strong className="text-orange-600 dark:text-orange-400 font-mono tabular-nums">
-                        {tournaments[0].entry_fee === 0 ? 'FREE' : formatINR(tournaments[0].entry_fee)}
+                        {tournaments[0].entry_fee === 0 ? t('home.free', 'FREE') : formatINR(tournaments[0].entry_fee)}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-500">Slots: </span>
+                      <span className="text-slate-500">{t('home.slots', 'Slots')}: </span>
                       <strong className="text-slate-800 dark:text-slate-200 font-mono tabular-nums">
                         {tournaments[0].total_slots - tournaments[0].available_slots}/{tournaments[0].total_slots}
                       </strong>
@@ -197,13 +200,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
                     onClick={() => onNavigate('tournament-detail', { id: tournaments[0].id })}
                     className="w-full min-h-[44px] py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <span>Join Match</span>
+                    <span>{t('home.joinMatch', 'Join Match')}</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </>
               ) : (
                 <div className="py-10 text-center text-slate-500 text-sm">
-                  No scheduled matches right now.
+                  {t('home.noScheduled', 'No scheduled matches right now.')}
                 </div>
               )}
             </div>
@@ -218,25 +221,25 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
             <div className="font-gaming font-bold text-2xl sm:text-3xl text-orange-600 dark:text-orange-400 tabular-nums">
               {liveStats.registeredWarriors}
             </div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Registered Players</div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.statPlayers', 'Registered Players')}</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
             <div className="font-gaming font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white tabular-nums">
               {liveStats.activeMatches}
             </div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Active Matches</div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.statActive', 'Active Matches')}</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
             <div className="font-gaming font-bold text-2xl sm:text-3xl text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
               {formatINR(liveStats.verifiedPayouts)}
             </div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Verified Payouts</div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.statPayouts', 'Verified Payouts')}</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
             <div className="font-gaming font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white tabular-nums">
               {liveStats.tournamentsCompleted}
             </div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Completed</div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.statCompleted', 'Completed')}</div>
           </div>
         </div>
       </section>
@@ -247,7 +250,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
           <div>
             <h2 className="font-gaming font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
               <Trophy className="w-5 h-5 text-orange-500 shrink-0" />
-              <span>Active Matches</span>
+              <span>{t('home.activeMatches', 'Active Matches')}</span>
             </h2>
           </div>
           <button
@@ -255,14 +258,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
             onClick={() => onNavigate('tournaments')}
             className="text-xs sm:text-sm font-semibold text-orange-600 dark:text-orange-400 hover:underline flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>See All</span>
+            <span>{t('home.seeAll', 'See All')}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
 
         {featuredTournaments.length === 0 ? (
           <div className="p-10 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-sm text-slate-500">
-            No active matches found. Check back soon.
+            {t('home.noActive', 'No active matches found. Check back soon.')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -316,7 +319,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
 
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                        <span>Slots Filled</span>
+                        <span>{t('home.slotsFilled', 'Slots Filled')}</span>
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                           {filledSlots}/{tournament.total_slots}
                         </span>
@@ -331,9 +334,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                       <div>
-                        <div className="text-[11px] text-slate-500">Entry Fee</div>
+                        <div className="text-[11px] text-slate-500">{t('home.entryFee', 'Entry Fee')}</div>
                         <div className="font-gaming font-bold text-orange-600 dark:text-orange-400 text-base tabular-nums">
-                          {tournament.entry_fee === 0 ? 'FREE' : formatINR(tournament.entry_fee)}
+                          {tournament.entry_fee === 0 ? t('home.free', 'FREE') : formatINR(tournament.entry_fee)}
                         </div>
                       </div>
                       <button
@@ -341,7 +344,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
                         onClick={() => onNavigate('tournament-detail', { id: tournament.id })}
                         className="min-h-[40px] px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-gaming font-bold text-xs rounded-xl transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <span>View &amp; Join</span>
+                        <span>{t('home.viewAndJoin', 'View & Join')}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -359,16 +362,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
             <div>
-              <h2 className="font-gaming font-bold text-sm text-slate-900 dark:text-white">Fair Play Arena</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Mobile-only lobbies. Verified players &amp; anti-cheat checks.</p>
+              <h2 className="font-gaming font-bold text-sm text-slate-900 dark:text-white">{t('home.benefitFairTitle', 'Fair Play Arena')}</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.benefitFairDesc', 'Mobile-only lobbies. Verified players & anti-cheat checks.')}</p>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
             <Zap className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
             <div>
-              <h2 className="font-gaming font-bold text-sm text-slate-900 dark:text-white">Fast UPI &amp; Rooms</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Quick UPI approval and automatic Room ID &amp; Password unlock.</p>
+              <h2 className="font-gaming font-bold text-sm text-slate-900 dark:text-white">{t('home.benefitFastTitle', 'Fast UPI & Rooms')}</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.benefitFastDesc', 'Quick UPI approval and automatic Room ID & Password unlock.')}</p>
             </div>
           </div>
 
@@ -379,8 +382,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onOpenAuth }) =>
           >
             <HelpCircle className="w-5 h-5 text-cyan-500 shrink-0 mt-0.5" />
             <div>
-              <h2 className="font-gaming font-bold text-sm text-slate-900 dark:text-white">Need Help? →</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Read rules, payment guide &amp; FAQs or open a support ticket.</p>
+              <h2 className="font-gaming font-bold text-sm text-slate-900 dark:text-white">{t('home.benefitHelpTitle', 'Need Help? →')}</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('home.benefitHelpDesc', 'Read rules, payment guide & FAQs or open a support ticket.')}</p>
             </div>
           </button>
         </div>
